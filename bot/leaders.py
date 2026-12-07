@@ -38,7 +38,7 @@ LEADERS = [
             "en": "Vice-Rector for International Cooperation"}, "prorector", short={"uz": 'Prorektor (xalqaro hamkorlik)', "ru": 'Проректор (междунар. сотрудн.)', "en": 'Vice-Rector (international)'}),
     Leader("maslahatchi", "13.jpg",
            {"uz": "Baxriddinova Dilrabo Amanboyevna", "ru": "Бахриддинова Дилрабо Аманбоевна", "en": "Bakhriddinova Dilrabo Amanboyevna"},
-           {"uz": "Xotin-qizlar masalalari bo'yicha rektor maslahatchisi", "ru": "Советник ректора по вопросам женщин",
+           {"uz": "Xotin-qizlar masalalari bo'yicha rektor maslahatchisi", "ru": "Советник ректора по вопросам женщин и девушек",
             "en": "Rector's Advisor on Women's Affairs"}, "other", short={"uz": 'Maslahatchi (xotin-qizlar)', "ru": 'Советник (женские вопросы)', "en": "Advisor (women's affairs)"}),
     Leader("f_iqtisod", "08.jpg",
            {"uz": "Madraximova Gulasal Ro'zimboy qizi", "ru": "Мадрахимова Гуласал Рўзимбой қизи", "en": "Madrakhimova Gulasal Ro'zimboy qizi"},
