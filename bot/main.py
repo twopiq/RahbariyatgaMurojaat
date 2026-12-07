@@ -17,6 +17,9 @@ async def main():
     if not config.BOT_TOKEN:
         raise SystemExit("BOT_TOKEN topilmadi (.env faylini tekshiring)")
     await db.init()
+    if config.TEST_MODE and config.ADMIN_IDS:
+        await db.run("UPDATE leader_accounts SET tg_id=? WHERE leader_id='test'", min(config.ADMIN_IDS))
+        logging.warning("TEST_MODE yoqilgan: 'test' rahbari %s ga ulandi", min(config.ADMIN_IDS))
     bot = Bot(config.BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher(storage=MemoryStorage())
     dp.include_router(admin)    # admin buyruqlari birinchi

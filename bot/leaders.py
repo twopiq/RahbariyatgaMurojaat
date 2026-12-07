@@ -61,3 +61,12 @@ LEADERS = [
            {"uz": "Profilaktika katta inspektori", "ru": "Старший инспектор по профилактике", "en": "Senior Prevention Inspector"}, "other", short={"uz": 'Profilaktika inspektori', "ru": 'Инспектор по профилактике', "en": 'Prevention Inspector'}),
 ]
 BY_ID = {l.id: l for l in LEADERS}
+
+from .config import TEST_MODE  # noqa: E402
+if TEST_MODE:
+    LEADERS.append(Leader(
+        "test", "test.jpg",
+        {"uz": "Test Sinov", "ru": "Тест Синов", "en": "Test Sinov"},
+        {"uz": "Sinov uchun (test)", "ru": "Для проверки (тест)", "en": "For testing"}, "other",
+        short={"uz": "🧪 TEST (sinov)", "ru": "🧪 ТЕСТ", "en": "🧪 TEST"}))
+    BY_ID["test"] = LEADERS[-1]

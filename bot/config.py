@@ -11,3 +11,7 @@ DB_PATH = ROOT / os.getenv("DB_PATH", "data/bot.sqlite3")
 CARDS_DIR = ROOT / "assets" / "cards"
 MAX_APPEALS_PER_HOUR = 5
 MAX_TEXT = 3500
+
+# Sinov rejimi: ro'yxatga "Test" rahbari qo'shiladi va birinchi adminga avtomatik ulanadi (serverda 0 qiling)
+TEST_MODE = os.getenv("TEST_MODE", "0") == "1"
+PAGE_SIZE = 5
