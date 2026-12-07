@@ -31,6 +31,9 @@ class DB:
         self.c = await aiosqlite.connect(DB_PATH)
         self.c.row_factory = aiosqlite.Row
         await self.c.executescript(SCHEMA)
+        cols = {r["name"] for r in await self.all("PRAGMA table_info(messages)")}
+        if "text" not in cols:
+            await self.c.execute("ALTER TABLE messages ADD COLUMN text TEXT")
         for l in LEADERS:
             await self.c.execute("INSERT OR IGNORE INTO leader_accounts(leader_id, code) VALUES(?,?)",
                                  (l.id, secrets.token_urlsafe(9)))
@@ -79,9 +82,9 @@ class DB:
     async def ticket(self, tid):
         return await self.one("SELECT * FROM tickets WHERE id=?", tid)
 
-    async def add_msg(self, ticket_id, sender, chat, msg, delivered=0):
-        return await self.run("INSERT INTO messages(ticket_id,sender,src_chat,src_msg,delivered) VALUES(?,?,?,?,?)",
-                              ticket_id, sender, chat, msg, delivered)
+    async def add_msg(self, ticket_id, sender, chat, msg, delivered=0, text=None):
+        return await self.run("INSERT INTO messages(ticket_id,sender,src_chat,src_msg,delivered,text) VALUES(?,?,?,?,?,?)",
+                              ticket_id, sender, chat, msg, delivered, text)
 
     async def map_msg(self, chat_id, message_id, ticket_id):
         await self.run("INSERT OR REPLACE INTO msg_map VALUES(?,?,?)", chat_id, message_id, ticket_id)

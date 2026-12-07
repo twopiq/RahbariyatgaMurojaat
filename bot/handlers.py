@@ -156,24 +156,30 @@ async def deliver_user_msg(bot: Bot, msg_row) -> bool:
                 f"📞 {html.escape(tk['phone'])}\n🔗 {uname} · <a href=\"tg://user?id={tk['user_id']}\">profil</a>")
     else:
         head = f"💬 <b>#{tk['id']}</b> · {html.escape(tk['name'])}:"
+    kb = leader_kb(tk["id"], bool(tk["closed"]))
     try:
-        h = await bot.send_message(tg, head)
-        c = await bot.copy_message(tg, msg_row["src_chat"], msg_row["src_msg"],
-                                   reply_markup=leader_kb(tk["id"], bool(tk["closed"])))
-        for m in (h.message_id, c.message_id):
-            await db.map_msg(tg, m, tk["id"])
+        if msg_row["text"]:      # matnli murojaat: bitta xabar, tugmalar shu xabarning o'zida
+            sent = [await bot.send_message(tg, head + "\n\n" + html.escape(msg_row["text"]), reply_markup=kb)]
+        else:                    # rasm/fayl/ovoz: sarlavha + nusxa (tugmalar nusxada)
+            h = await bot.send_message(tg, head)
+            c = await bot.copy_message(tg, msg_row["src_chat"], msg_row["src_msg"], reply_markup=kb)
+            sent = [h, c]
+        for m in sent:
+            await db.map_msg(tg, m.message_id, tk["id"])
         await db.run("UPDATE messages SET delivered=1 WHERE id=?", msg_row["id"])
         return True
     except (TelegramForbiddenError, TelegramBadRequest) as e:
-        log.warning("deliver to leader failed: %s", e)
+        log.error("Rahbarga yetkazib bo'lmadi (ticket %s, leader %s -> tg %s): %s", tk["id"], tk["leader_id"], tg, e)
         return False
 
 
 async def flush_pending(bot: Bot, leader_id: str):
     rows = await db.all("""SELECT m.* FROM messages m JOIN tickets t ON t.id=m.ticket_id
                            WHERE t.leader_id=? AND m.sender='user' AND m.delivered=0 ORDER BY m.id""", leader_id)
+    ok = 0
     for r in rows:
-        await deliver_user_msg(bot, r)
+        ok += bool(await deliver_user_msg(bot, r))
+    return ok, len(rows)
 
 
 async def notify_admins(bot: Bot, text: str):
@@ -213,7 +219,9 @@ async def start_deeplink(m: Message, command: CommandObject, state: FSMContext, 
         await m.answer(f"✅ Siz <b>{html.escape(ld.name['uz'])}</b> ({html.escape(ld.post['uz'])}) sifatida ulandingiz.\n"
                        "Endi sizga yo'llangan murojaatlar shu yerga keladi. Murojaat ostidagi «↩️ Javob berish» tugmasini "
                        "yoki xabarga reply qilib javob yozing.")
-        await flush_pending(bot, row["leader_id"])
+        ok, total = await flush_pending(bot, row["leader_id"])
+        if total:
+            await m.answer(f"📬 Kutilayotgan murojaatlar: {ok}/{total} ta yetkazildi.")
         return
     await start(m, state)
 
@@ -395,7 +403,7 @@ async def f_text(m: Message, state: FSMContext):
     d = await state.get_data()
     u = await db.user(m.from_user.id)
     ld = BY_ID[d["leader"]]
-    await state.update_data(src_chat=m.chat.id, src_msg=m.message_id)
+    await state.update_data(src_chat=m.chat.id, src_msg=m.message_id, src_text=m.text)
     await state.set_state(Form.confirm)
     kw = dict(to=html.escape(f"{ld.short[lang]} — {ld.name[lang]}"), name=html.escape(u["full_name"]),
               status=t(lang, "status")[u["status"]], phone=html.escape(u["phone"]))
@@ -429,7 +437,7 @@ async def go(c: CallbackQuery, state: FSMContext, bot: Bot):
     if await db.recent_count(uid) >= config.MAX_APPEALS_PER_HOUR:
         return await c.message.answer(t(lang, "ratelimit", n=config.MAX_APPEALS_PER_HOUR), reply_markup=menu_kb(lang))
     tid = await db.new_ticket(uid, d["leader"], u["full_name"], u["status"], u["phone"], c.from_user.username)
-    mid = await db.add_msg(tid, "user", d["src_chat"], d["src_msg"])
+    mid = await db.add_msg(tid, "user", d["src_chat"], d["src_msg"], text=d.get("src_text"))
     ok = await deliver_user_msg(bot, await db.one("SELECT * FROM messages WHERE id=?", mid))
     if ok:
         await c.message.answer(t(lang, "sent", id=tid), reply_markup=menu_kb(lang))
@@ -515,7 +523,7 @@ async def user_to_leader(m: Message, bot: Bot, tid: int):
     tk = await db.ticket(tid)
     if tk["closed"]:
         return await done(m, t(lang, "ticket_closed"))
-    mid = await db.add_msg(tid, "user", m.chat.id, m.message_id)
+    mid = await db.add_msg(tid, "user", m.chat.id, m.message_id, text=m.text)
     ok = await deliver_user_msg(bot, await db.one("SELECT * FROM messages WHERE id=?", mid))
     await done(m, t(lang, "user_reply_sent") if ok else t(lang, "sent_pending", id=tid))
 
@@ -628,7 +636,9 @@ async def a_bind(m: Message, command: CommandObject, bot: Bot):
         return await m.answer("Format: /bind <leader_id> <telegram_id>")
     await db.run("UPDATE leader_accounts SET tg_id=? WHERE leader_id=?", int(p[1]), p[0])
     await m.answer("✅ Ulandi.")
-    await flush_pending(bot, p[0])
+    ok, total = await flush_pending(bot, p[0])
+    if total:
+        await m.answer(f"📬 Kutilayotgan murojaatlar: {ok}/{total} ta yetkazildi.")
 
 
 @admin.message(Command("unbind"))

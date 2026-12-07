@@ -101,10 +101,10 @@ async def main():
     reply_to = Message(message_id=(await db.one("SELECT MAX(message_id) m FROM msg_map WHERE chat_id=?", U))["m"],
                        date=dt.datetime.now(), chat=Chat(id=U, type="private"))
     n = len(LOG); await say(U, "Rahmat!", reply_to=reply_to)
-    assert any(isinstance(m, CopyMessage) and m.chat_id == L for m in LOG[n:]), "user->leader"
+    assert any(isinstance(m, SendMessage) and m.chat_id == L and "Rahmat!" in m.text and m.reply_markup for m in LOG[n:]), "user->leader"
     # foydalanuvchi tugma orqali
     await tap(U, f"UR:{t['id']}"); n = len(LOG); await say(U, "Yana savol")
-    assert any(isinstance(m, CopyMessage) and m.chat_id == L for m in LOG[n:])
+    assert any(isinstance(m, SendMessage) and m.chat_id == L and "Yana savol" in m.text for m in LOG[n:])
     # yopish
     n = len(LOG); await tap(L, f"LC:{t['id']}")
     assert (await db.ticket(t["id"]))["closed"] == 1
