@@ -1,0 +1,125 @@
+"""Oqim testi: Telegram o'rniga soxta sessiya. Ishga tushirish: python -m tests.test_flow"""
+import asyncio, os, tempfile, datetime as dt
+
+os.environ["DB_PATH"] = tempfile.mktemp(suffix=".sqlite3")
+os.environ["ADMIN_IDS"] = "9000"
+os.environ["BOT_USERNAME"] = "testbot"
+
+from aiogram import Bot, Dispatcher
+from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.base import BaseSession
+from aiogram.enums import ParseMode
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.methods import (AnswerCallbackQuery, CopyMessage, DeleteMessage, EditMessageReplyMarkup, GetMe,
+                             SendMessage, SendPhoto)
+from aiogram.types import (CallbackQuery, Chat, Message, MessageId, PhotoSize, Update, User, Contact)
+
+from bot import config
+from bot.db import db
+from bot.handlers import admin, router
+
+LOG = []
+_mid = [100]
+
+
+class Fake(BaseSession):
+    async def close(self): ...
+    async def stream_content(self, *a, **k): ...
+
+    async def make_request(self, bot, method, timeout=None):
+        LOG.append(method)
+        if isinstance(method, (SendMessage, SendPhoto)):
+            _mid[0] += 1
+            kw = {}
+            if isinstance(method, SendPhoto):
+                kw["photo"] = [PhotoSize(file_id="FID", file_unique_id="u", width=1, height=1)]
+            else:
+                kw["text"] = method.text
+            return Message(message_id=_mid[0], date=dt.datetime.now(), chat=Chat(id=method.chat_id, type="private"), **kw)
+        if isinstance(method, CopyMessage):
+            _mid[0] += 1
+            return MessageId(message_id=_mid[0])
+        if isinstance(method, GetMe):
+            return User(id=1, is_bot=True, first_name="b", username="testbot")
+        return True
+
+
+bot = Bot("1:TEST", session=Fake(), default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+dp = Dispatcher(storage=MemoryStorage())
+dp.include_router(admin); dp.include_router(router)
+_uid = [0]
+
+
+def msg(uid, text=None, reply_to=None, contact=None):
+    _mid[0] += 1
+    return Message(message_id=_mid[0], date=dt.datetime.now(), chat=Chat(id=uid, type="private"),
+                   from_user=User(id=uid, is_bot=False, first_name="U", username=f"u{uid}"), text=text,
+                   reply_to_message=reply_to, contact=contact)
+
+
+async def say(uid, text, **k):
+    _uid[0] += 1
+    await dp.feed_update(bot, Update(update_id=_uid[0], message=msg(uid, text, **k)))
+
+
+async def tap(uid, data, on=None):
+    _uid[0] += 1
+    m = on or msg(uid, "x")
+    m = m.model_copy(update={"chat": Chat(id=uid, type="private")})
+    await dp.feed_update(bot, Update(update_id=_uid[0], callback_query=CallbackQuery(
+        id="1", chat_instance="c", from_user=User(id=uid, is_bot=False, first_name="U", username=f"u{uid}"),
+        message=m, data=data)))
+
+
+def sent_to(chat, since=0):
+    return [(m.__class__.__name__, getattr(m, "text", None) or getattr(m, "caption", None))
+            for m in LOG[since:] if getattr(m, "chat_id", None) == chat]
+
+
+async def main():
+    await db.init()
+    U, L = 1001, 5000
+    await say(U, "/start"); await tap(U, "lang:uz")
+    await say(U, "✍️ Murojaat yuborish")
+    await tap(U, "L:rektor"); await tap(U, "W:rektor")
+    await say(U, "Ali Valiyev"); await tap(U, "S:student"); await say(U, "+998901234567")
+    await say(U, "Salom, savolim bor."); await tap(U, "go")
+    t = await db.one("SELECT * FROM tickets"); assert t["leader_id"] == "rektor" and t["phone"] == "+998901234567"
+    assert (await db.one("SELECT delivered d FROM messages"))["d"] == 0, "rahbar ulanmagan -> kutishda"
+    assert any("ulanmagan" in (getattr(m, "text", "") or "") for m in LOG if getattr(m, "chat_id", 0) == 9000)
+    # rahbar ulanadi
+    code = (await db.one("SELECT code FROM leader_accounts WHERE leader_id='rektor'"))["code"]
+    n = len(LOG); await say(L, f"/start lead_{code}")
+    out = sent_to(L, n); print("leader got:", out)
+    assert (await db.one("SELECT delivered d FROM messages"))["d"] == 1
+    assert any("Yangi murojaat" in (x[1] or "") for x in out)
+    # rahbar javob beradi
+    await tap(L, f"LR:{t['id']}"); n = len(LOG); await say(L, "Javobim shu.")
+    print("user got:", sent_to(U, n))
+    assert any(isinstance(m, CopyMessage) and m.chat_id == U for m in LOG[n:])
+    # foydalanuvchi swipe-reply
+    reply_to = Message(message_id=(await db.one("SELECT MAX(message_id) m FROM msg_map WHERE chat_id=?", U))["m"],
+                       date=dt.datetime.now(), chat=Chat(id=U, type="private"))
+    n = len(LOG); await say(U, "Rahmat!", reply_to=reply_to)
+    assert any(isinstance(m, CopyMessage) and m.chat_id == L for m in LOG[n:]), "user->leader"
+    # foydalanuvchi tugma orqali
+    await tap(U, f"UR:{t['id']}"); n = len(LOG); await say(U, "Yana savol")
+    assert any(isinstance(m, CopyMessage) and m.chat_id == L for m in LOG[n:])
+    # yopish
+    n = len(LOG); await tap(L, f"LC:{t['id']}")
+    assert (await db.ticket(t["id"]))["closed"] == 1
+    assert any("yopildi" in (x[1] or "") for x in sent_to(U, n))
+    # qidiruv, ruscha til, admin
+    n = len(LOG); await say(U, "kamilova")
+    assert any(isinstance(m, SendMessage) and m.reply_markup and "kamilova" not in m.text.lower() for m in LOG[n:])
+    n = len(LOG); await say(9000, "/leaders"); await say(9000, "/stats")
+    print([ (m.text or "")[:60] for m in LOG[n:] if getattr(m, "chat_id", 0) == 9000])
+    # rate limit
+    for i in range(6):
+        await say(U, "✍️ Murojaat yuborish"); await tap(U, "L:turarjoy"); await tap(U, "W:turarjoy")
+        await say(U, f"m{i}"); await tap(U, "go")
+    assert (await db.one("SELECT COUNT(*) n FROM tickets"))["n"] == config.MAX_APPEALS_PER_HOUR
+    print("OK")
+    await db.c.close()
+
+asyncio.run(main())

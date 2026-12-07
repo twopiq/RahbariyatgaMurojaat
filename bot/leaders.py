@@ -1,0 +1,63 @@
+"""Rahbariyat ro'yxati: id, rasm, ism va lavozim (uz / ru / en)."""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Leader:
+    id: str
+    card: str
+    name: dict
+    post: dict
+    group: str  # rector | prorector | faculty | other
+    short: dict = None  # tugmadagi qisqa lavozim nomi
+
+
+LEADERS = [
+    Leader("rektor", "02.jpg",
+           {"uz": "Vaxabov Davron Abdujalalovich", "ru": "Вахабов Даврон Абдужалалович", "en": "Vakhabov Davron Abdujalalovich"},
+           {"uz": "Rektor", "ru": "Ректор", "en": "Rector"}, "rector", short={"uz": 'Rektor', "ru": 'Ректор', "en": 'Rector'}),
+    Leader("pr_yoshlar", "03.jpg",
+           {"uz": "Nasimov Baxtiyor Vasiyevich", "ru": "Насимов Бахтиёр Васиевич", "en": "Nasimov Bakhtiyor Vasiyevich"},
+           {"uz": "Yoshlar masalalari va ma'naviy-ma'rifiy ishlar bo'yicha birinchi prorektor",
+            "ru": "Первый проректор по делам молодёжи и духовно-просветительской работе",
+            "en": "First Vice-Rector for Youth Affairs and Spiritual-Educational Work"}, "prorector", short={"uz": "1-prorektor (yoshlar, ma'naviyat)", "ru": '1-й проректор (молодёжь, духовность)', "en": '1st Vice-Rector (youth)'}),
+    Leader("pr_oquv", "04.jpg",
+           {"uz": "Kamilova Xalida Xafizovna", "ru": "Камилова Халида Хафизовна", "en": "Kamilova Khalida Khafizovna"},
+           {"uz": "O'quv ishlari bo'yicha prorektor", "ru": "Проректор по учебной работе", "en": "Vice-Rector for Academic Affairs"}, "prorector", short={"uz": "Prorektor (o'quv ishlari)", "ru": 'Проректор (учебная работа)', "en": 'Vice-Rector (academic)'}),
+    Leader("pr_ilmiy", "05.jpg",
+           {"uz": "Mirzayev Nodir Bahodirovich", "ru": "Мирзаев Нодир Баходирович", "en": "Mirzaev Nodir Bahodirovich"},
+           {"uz": "Ilmiy ishlar va innovatsiyalar bo'yicha prorektor", "ru": "Проректор по научной работе и инновациям",
+            "en": "Vice-Rector for Research and Innovation"}, "prorector", short={"uz": 'Prorektor (ilmiy ishlar)', "ru": 'Проректор (наука)', "en": 'Vice-Rector (research)'}),
+    Leader("pr_moliya", "06.jpg",
+           {"uz": "Xudoykulov Mamarasul Radjabovich", "ru": "Худойкулов Мамарасул Раджабович", "en": "Khudoykulov Mamarasul Radjabovich"},
+           {"uz": "Moliya-iqtisod ishlari bo'yicha prorektor", "ru": "Проректор по финансово-экономическим вопросам",
+            "en": "Vice-Rector for Financial and Economic Affairs"}, "prorector", short={"uz": 'Prorektor (moliya-iqtisod)', "ru": 'Проректор (финансы)', "en": 'Vice-Rector (finance)'}),
+    Leader("pr_xalqaro", "07.jpg",
+           {"uz": "Bulanov Ismailjan Abdulmo'munovich", "ru": "Буланов Исмаилжан Абдулмўмунович", "en": "Bulanov Ismailjan Abdulmo'munovich"},
+           {"uz": "Xalqaro hamkorlik bo'yicha prorektor", "ru": "Проректор по международному сотрудничеству",
+            "en": "Vice-Rector for International Cooperation"}, "prorector", short={"uz": 'Prorektor (xalqaro hamkorlik)', "ru": 'Проректор (междунар. сотрудн.)', "en": 'Vice-Rector (international)'}),
+    Leader("maslahatchi", "13.jpg",
+           {"uz": "Baxriddinova Dilrabo Amanboyevna", "ru": "Бахриддинова Дилрабо Аманбоевна", "en": "Bakhriddinova Dilrabo Amanboyevna"},
+           {"uz": "Xotin-qizlar masalalari bo'yicha rektor maslahatchisi", "ru": "Советник ректора по вопросам женщин",
+            "en": "Rector's Advisor on Women's Affairs"}, "other", short={"uz": 'Maslahatchi (xotin-qizlar)', "ru": 'Советник (женские вопросы)', "en": "Advisor (women's affairs)"}),
+    Leader("f_iqtisod", "08.jpg",
+           {"uz": "Madraximova Gulasal Ro'zimboy qizi", "ru": "Мадрахимова Гуласал Рўзимбой қизи", "en": "Madrakhimova Gulasal Ro'zimboy qizi"},
+           {"uz": "Iqtisodiyot fakulteti", "ru": "Факультет экономики", "en": "Faculty of Economics"}, "faculty", short={"uz": 'Iqtisodiyot fakulteti', "ru": 'Факультет экономики', "en": 'Faculty of Economics'}),
+    Leader("f_toqimachilik", "09.jpg",
+           {"uz": "Ortiqov Oybek Akbaraliyevich", "ru": "Ортиков Ойбек Акбаралиевич", "en": "Ortikov Oybek Akbaraliyevich"},
+           {"uz": "To'qimachilik muhandisligi fakulteti", "ru": "Факультет текстильного инжиниринга", "en": "Faculty of Textile Engineering"}, "faculty", short={"uz": "To'qimachilik muhandisligi f-ti", "ru": 'Текстильный инжиниринг', "en": 'Textile Engineering'}),
+    Leader("f_sanoat", "10.jpg",
+           {"uz": "Patxullayev Sarvarjon Ubaydulla o'g'li", "ru": "Патхуллаев Сарварджон Убайдулла ўғли", "en": "Patkhullayev Sarvarjon Ubaydulla o'g'li"},
+           {"uz": "Sanoat texnologiyalari va mexanika fakulteti", "ru": "Факультет промышленных технологий и механики",
+            "en": "Faculty of Industrial Technologies and Mechanics"}, "faculty", short={"uz": 'Sanoat texn. va mexanika f-ti', "ru": 'Промышл. технологии и механика', "en": 'Industrial Tech. & Mechanics'}),
+    Leader("f_dizayn", "11.jpg",
+           {"uz": "Toshev Akmal Yusupovich", "ru": "Тошев Акмал Юсупович", "en": "Toshev Akmal Yusupovich"},
+           {"uz": "Dizayn va texnologiyalar fakulteti", "ru": "Факультет дизайна и технологий", "en": "Faculty of Design and Technology"}, "faculty", short={"uz": 'Dizayn va texnologiyalar f-ti', "ru": 'Дизайн и технологии', "en": 'Design & Technology'}),
+    Leader("turarjoy", "12.jpg",
+           {"uz": "Abdullayev Oybek Safarovich", "ru": "Абдуллаев Ойбек Сафарович", "en": "Abdullayev Oybek Safarovich"},
+           {"uz": "Talabalar turar joyi direktori", "ru": "Директор студенческого общежития", "en": "Director of Student Dormitory"}, "other", short={"uz": 'Talabalar turar joyi direktori', "ru": 'Директор общежития', "en": 'Dormitory Director'}),
+    Leader("inspektor", "01.jpg",
+           {"uz": "Tajibayev Aziz Raximjanovich", "ru": "Таджибаев Азиз Рахимжанович", "en": "Tajibayev Aziz Rakhimjanovich"},
+           {"uz": "Profilaktika katta inspektori", "ru": "Старший инспектор по профилактике", "en": "Senior Prevention Inspector"}, "other", short={"uz": 'Profilaktika inspektori', "ru": 'Инспектор по профилактике', "en": 'Prevention Inspector'}),
+]
+BY_ID = {l.id: l for l in LEADERS}

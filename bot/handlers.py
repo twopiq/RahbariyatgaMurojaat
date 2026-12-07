@@ -1,0 +1,579 @@
+import html
+import logging
+import re
+
+from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import (CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup,
+                           KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove)
+
+from . import config
+from .db import db
+from .i18n import LANGS, T, all_variants, t
+from .leaders import BY_ID, LEADERS
+
+log = logging.getLogger(__name__)
+router = Router()
+router.message.filter(F.chat.type == "private")
+router.callback_query.filter(F.message.chat.type == "private")
+
+CONTENT = (F.text | F.photo | F.document | F.video | F.voice | F.audio | F.video_note)
+_card_cache: dict[str, str] = {}
+
+
+class Form(StatesGroup):
+    name = State()
+    status = State()
+    phone = State()
+    text = State()
+    confirm = State()
+
+
+class Reply(StatesGroup):
+    user = State()
+    leader = State()
+
+
+# ------------------------------------------------------------------ helpers
+async def lang_of(uid: int) -> str:
+    u = await db.user(uid)
+    return u["lang"] or "uz"
+
+
+def initials(full: str) -> str:
+    p = full.split()
+    return f"{p[0]} " + ".".join(x[0] for x in p[1:3]) + "." if len(p) > 1 else full
+
+
+def menu_kb(lang: str) -> ReplyKeyboardMarkup:
+    b = lambda k: KeyboardButton(text=t(lang, k))
+    return ReplyKeyboardMarkup(keyboard=[[b("m_new")], [b("m_my"), b("m_profile")], [b("m_lang"), b("m_about")]],
+                               resize_keyboard=True)
+
+
+def leaders_kb(lang: str, items=None) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text=f"{l.short[lang]} — {initials(l.name[lang])}", callback_data=f"L:{l.id}")]
+            for l in (items or LEADERS)]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def lang_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=v, callback_data=f"lang:{k}")] for k, v in LANGS.items()])
+
+
+def cancel_kb(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "cancel"), callback_data="cancel")]])
+
+
+async def send_card(bot: Bot, chat_id: int, leader, lang: str, kb):
+    caption = f"<b>{html.escape(leader.name[lang])}</b>\n{html.escape(leader.post[lang])}"
+    photo = _card_cache.get(leader.card) or FSInputFile(config.CARDS_DIR / leader.card)
+    m = await bot.send_photo(chat_id, photo, caption=caption, reply_markup=kb)
+    _card_cache[leader.card] = m.photo[-1].file_id
+
+
+def user_label(u_row, lang) -> str:
+    return f"{html.escape(u_row['full_name'])}, {t(lang, 'status')[u_row['status']]}, {html.escape(u_row['phone'])}"
+
+
+async def bot_username(bot: Bot) -> str:
+    return config.BOT_USERNAME or (await bot.me()).username
+
+
+# ------------------------------------------------------------------ delivery
+def leader_kb(tid: int, closed=False):
+    rows = [[InlineKeyboardButton(text="↩️ Javob berish", callback_data=f"LR:{tid}")]]
+    if not closed:
+        rows[0].append(InlineKeyboardButton(text="✅ Yopish", callback_data=f"LC:{tid}"))
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def deliver_user_msg(bot: Bot, msg_row) -> bool:
+    """Foydalanuvchi xabarini rahbarga yetkazish. False -> rahbar ulanmagan / xato."""
+    tk = await db.ticket(msg_row["ticket_id"])
+    tg = await db.leader_tg(tk["leader_id"])
+    if not tg:
+        return False
+    ld = BY_ID[tk["leader_id"]]
+    first = (await db.one("SELECT MIN(id) m FROM messages WHERE ticket_id=?", tk["id"]))["m"] == msg_row["id"]
+    if first:
+        uname = f"@{tk['username']}" if tk["username"] else "—"
+        head = (f"📨 <b>Yangi murojaat #{tk['id']}</b>\n"
+                f"🎯 {html.escape(ld.post['uz'])}\n\n"
+                f"👤 <b>{html.escape(tk['name'])}</b>\n🏷 {T['uz']['status'][tk['status']]}\n"
+                f"📞 {html.escape(tk['phone'])}\n🔗 {uname} · <a href=\"tg://user?id={tk['user_id']}\">profil</a>")
+    else:
+        head = f"💬 <b>#{tk['id']}</b> · {html.escape(tk['name'])}:"
+    try:
+        h = await bot.send_message(tg, head)
+        c = await bot.copy_message(tg, msg_row["src_chat"], msg_row["src_msg"],
+                                   reply_markup=leader_kb(tk["id"], bool(tk["closed"])))
+        for m in (h.message_id, c.message_id):
+            await db.map_msg(tg, m, tk["id"])
+        await db.run("UPDATE messages SET delivered=1 WHERE id=?", msg_row["id"])
+        return True
+    except (TelegramForbiddenError, TelegramBadRequest) as e:
+        log.warning("deliver to leader failed: %s", e)
+        return False
+
+
+async def flush_pending(bot: Bot, leader_id: str):
+    rows = await db.all("""SELECT m.* FROM messages m JOIN tickets t ON t.id=m.ticket_id
+                           WHERE t.leader_id=? AND m.sender='user' AND m.delivered=0 ORDER BY m.id""", leader_id)
+    for r in rows:
+        await deliver_user_msg(bot, r)
+
+
+async def notify_admins(bot: Bot, text: str):
+    for a in config.ADMIN_IDS:
+        try:
+            await bot.send_message(a, text)
+        except Exception:
+            pass
+
+
+async def deliver_leader_msg(bot: Bot, tk, src: Message) -> bool:
+    lang = await lang_of(tk["user_id"])
+    ld = BY_ID[tk["leader_id"]]
+    kb = None if tk["closed"] else InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=t(lang, "reply_btn"), callback_data=f"UR:{tk['id']}")]])
+    try:
+        h = await bot.send_message(tk["user_id"], t(lang, "leader_answer", id=tk["id"], who=html.escape(ld.short[lang])))
+        c = await bot.copy_message(tk["user_id"], src.chat.id, src.message_id, reply_markup=kb)
+        for m in (h.message_id, c.message_id):
+            await db.map_msg(tk["user_id"], m, tk["id"])
+        await db.add_msg(tk["id"], "leader", src.chat.id, src.message_id, delivered=1)
+        return True
+    except (TelegramForbiddenError, TelegramBadRequest):
+        return False
+
+
+# ------------------------------------------------------------------ start / language / menu
+@router.message(CommandStart(deep_link=True))
+async def start_deeplink(m: Message, command: CommandObject, state: FSMContext, bot: Bot):
+    arg = command.args or ""
+    if arg.startswith("lead_"):
+        row = await db.one("SELECT leader_id FROM leader_accounts WHERE code=?", arg[5:])
+        if not row:
+            return await m.answer("❌ Havola yaroqsiz yoki eskirgan.")
+        await db.run("UPDATE leader_accounts SET tg_id=? WHERE leader_id=?", m.from_user.id, row["leader_id"])
+        ld = BY_ID[row["leader_id"]]
+        await m.answer(f"✅ Siz <b>{html.escape(ld.name['uz'])}</b> ({html.escape(ld.post['uz'])}) sifatida ulandingiz.\n"
+                       "Endi sizga yo'llangan murojaatlar shu yerga keladi. Murojaat ostidagi «↩️ Javob berish» tugmasini "
+                       "yoki xabarga reply qilib javob yozing.")
+        await flush_pending(bot, row["leader_id"])
+        return
+    await start(m, state)
+
+
+@router.message(CommandStart())
+async def start(m: Message, state: FSMContext):
+    await state.clear()
+    u = await db.user(m.from_user.id)
+    if not u["lang"]:
+        return await m.answer(T["uz"]["choose_lang"], reply_markup=lang_kb())
+    await m.answer(t(u["lang"], "welcome"), reply_markup=menu_kb(u["lang"]))
+
+
+@router.callback_query(F.data.startswith("lang:"))
+async def set_lang(c: CallbackQuery):
+    lang = c.data[5:]
+    await db.set_user(c.from_user.id, lang=lang)
+    await c.message.delete()
+    await c.message.answer(t(lang, "welcome"), reply_markup=menu_kb(lang))
+    await c.answer(t(lang, "lang_set"))
+
+
+@router.message(F.text.in_(all_variants("m_lang")))
+async def change_lang(m: Message, state: FSMContext):
+    await state.clear()
+    await m.answer(T["uz"]["choose_lang"], reply_markup=lang_kb())
+
+
+@router.message(F.text.in_(all_variants("m_about")))
+async def about(m: Message, state: FSMContext):
+    await state.clear()
+    await m.answer(t(await lang_of(m.from_user.id), "about"))
+
+
+@router.message(Command("cancel"))
+@router.callback_query(F.data == "cancel")
+async def cancel(e: Message | CallbackQuery, state: FSMContext):
+    await state.clear()
+    lang = await lang_of(e.from_user.id)
+    msg = e.message if isinstance(e, CallbackQuery) else e
+    if isinstance(e, CallbackQuery):
+        await e.answer()
+    await msg.answer(t(lang, "cancelled"), reply_markup=menu_kb(lang))
+
+
+# ------------------------------------------------------------------ choose leader
+@router.message(F.text.in_(all_variants("m_new")))
+@router.callback_query(F.data == "pick")
+async def pick(e: Message | CallbackQuery, state: FSMContext):
+    await state.clear()
+    lang = await lang_of(e.from_user.id)
+    msg = e.message if isinstance(e, CallbackQuery) else e
+    if isinstance(e, CallbackQuery):
+        await e.answer()
+    u = await db.user(e.from_user.id)
+    if u["banned"]:
+        return await msg.answer(t(lang, "banned"))
+    await msg.answer(t(lang, "pick"), reply_markup=leaders_kb(lang))
+
+
+@router.callback_query(F.data.startswith("L:"))
+async def leader_card(c: CallbackQuery, bot: Bot):
+    lang = await lang_of(c.from_user.id)
+    ld = BY_ID.get(c.data[2:])
+    if not ld:
+        return await c.answer()
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=t(lang, "write"), callback_data=f"W:{ld.id}")],
+        [InlineKeyboardButton(text=t(lang, "back"), callback_data="pick")]])
+    await c.answer()
+    await send_card(bot, c.message.chat.id, ld, lang, kb)
+
+
+# ------------------------------------------------------------------ appeal form
+async def ask_next(msg: Message, state: FSMContext, lang: str, uid: int):
+    """Profil to'liq bo'lsa -> matn, aks holda ism."""
+    u = await db.user(uid)
+    data = await state.get_data()
+    if u["full_name"] and u["status"] and u["phone"] and not data.get("profile_only"):
+        await state.set_state(Form.text)
+        return await msg.answer(t(lang, "using_profile", name=html.escape(u["full_name"]),
+                                  status=t(lang, "status")[u["status"]], phone=html.escape(u["phone"]))
+                                + t(lang, "ask_text"), reply_markup=cancel_kb(lang))
+    await state.set_state(Form.name)
+    await msg.answer(t(lang, "ask_name"), reply_markup=cancel_kb(lang))
+
+
+@router.callback_query(F.data.startswith("W:"))
+async def write_start(c: CallbackQuery, state: FSMContext):
+    lang = await lang_of(c.from_user.id)
+    u = await db.user(c.from_user.id)
+    await c.answer()
+    if u["banned"]:
+        return await c.message.answer(t(lang, "banned"))
+    await state.clear()
+    await state.update_data(leader=c.data[2:])
+    await ask_next(c.message, state, lang, c.from_user.id)
+
+
+@router.message(Form.name, F.text)
+async def f_name(m: Message, state: FSMContext):
+    lang = await lang_of(m.from_user.id)
+    name = " ".join(m.text.split())
+    if not 3 <= len(name) <= 80:
+        return await m.answer(t(lang, "ask_name"))
+    await state.update_data(name=name)
+    await state.set_state(Form.status)
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=v, callback_data=f"S:{k}")]
+                                               for k, v in t(lang, "status").items()])
+    await m.answer(t(lang, "ask_status"), reply_markup=kb)
+
+
+@router.callback_query(Form.status, F.data.startswith("S:"))
+async def f_status(c: CallbackQuery, state: FSMContext):
+    lang = await lang_of(c.from_user.id)
+    await state.update_data(status=c.data[2:])
+    await state.set_state(Form.phone)
+    await c.answer()
+    kb = ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=t(lang, "send_phone"), request_contact=True)]],
+                             resize_keyboard=True, one_time_keyboard=True)
+    await c.message.answer(t(lang, "ask_phone"), reply_markup=kb)
+
+
+@router.message(Form.phone, F.contact | F.text)
+async def f_phone(m: Message, state: FSMContext):
+    lang = await lang_of(m.from_user.id)
+    raw = m.contact.phone_number if m.contact else m.text
+    if m.contact and m.contact.user_id and m.contact.user_id != m.from_user.id:
+        return await m.answer(t(lang, "bad_phone"))
+    digits = re.sub(r"\D", "", raw or "")
+    if not (9 <= len(digits) <= 15) or not re.fullmatch(r"\+?[\d\s\-()]+", (raw or "").strip()):
+        return await m.answer(t(lang, "bad_phone"))
+    phone = "+" + digits if len(digits) > 9 else "+998" + digits
+    d = await state.get_data()
+    await db.set_user(m.from_user.id, full_name=d["name"], status=d["status"], phone=phone)
+    await m.answer("👌", reply_markup=ReplyKeyboardRemove())
+    if d.get("profile_only"):
+        await state.clear()
+        return await show_profile(m, lang)
+    await state.set_state(Form.text)
+    await m.answer(t(lang, "ask_text"), reply_markup=cancel_kb(lang))
+
+
+@router.message(Form.text, CONTENT)
+async def f_text(m: Message, state: FSMContext):
+    lang = await lang_of(m.from_user.id)
+    if m.text and len(m.text) > config.MAX_TEXT:
+        return await m.answer(t(lang, "too_long", n=config.MAX_TEXT))
+    if (m.caption or "") and len(m.caption) > 1000:
+        return await m.answer(t(lang, "too_long", n=1000))
+    d = await state.get_data()
+    u = await db.user(m.from_user.id)
+    ld = BY_ID[d["leader"]]
+    await state.update_data(src_chat=m.chat.id, src_msg=m.message_id)
+    await state.set_state(Form.confirm)
+    kw = dict(to=html.escape(f"{ld.short[lang]} — {ld.name[lang]}"), name=html.escape(u["full_name"]),
+              status=t(lang, "status")[u["status"]], phone=html.escape(u["phone"]))
+    body = t(lang, "confirm", text=html.escape(m.text), **kw) if m.text else t(lang, "confirm_media", **kw)
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=t(lang, "send"), callback_data="go")],
+        [InlineKeyboardButton(text=t(lang, "edit_text"), callback_data="rewrite")],
+        [InlineKeyboardButton(text=t(lang, "cancel"), callback_data="cancel")]])
+    await m.answer(body, reply_markup=kb)
+
+
+@router.callback_query(Form.confirm, F.data == "rewrite")
+async def rewrite(c: CallbackQuery, state: FSMContext):
+    lang = await lang_of(c.from_user.id)
+    await state.set_state(Form.text)
+    await c.answer()
+    await c.message.answer(t(lang, "ask_text"), reply_markup=cancel_kb(lang))
+
+
+@router.callback_query(Form.confirm, F.data == "go")
+async def go(c: CallbackQuery, state: FSMContext, bot: Bot):
+    uid = c.from_user.id
+    lang = await lang_of(uid)
+    d = await state.get_data()
+    await state.clear()
+    await c.answer()
+    await c.message.edit_reply_markup(reply_markup=None)
+    u = await db.user(uid)
+    if u["banned"]:
+        return await c.message.answer(t(lang, "banned"))
+    if await db.recent_count(uid) >= config.MAX_APPEALS_PER_HOUR:
+        return await c.message.answer(t(lang, "ratelimit", n=config.MAX_APPEALS_PER_HOUR), reply_markup=menu_kb(lang))
+    tid = await db.new_ticket(uid, d["leader"], u["full_name"], u["status"], u["phone"], c.from_user.username)
+    mid = await db.add_msg(tid, "user", d["src_chat"], d["src_msg"])
+    ok = await deliver_user_msg(bot, await db.one("SELECT * FROM messages WHERE id=?", mid))
+    if ok:
+        await c.message.answer(t(lang, "sent", id=tid), reply_markup=menu_kb(lang))
+    else:
+        await c.message.answer(t(lang, "sent_pending", id=tid), reply_markup=menu_kb(lang))
+        ld = BY_ID[d["leader"]]
+        await notify_admins(bot, f"⚠️ Murojaat #{tid} — <b>{html.escape(ld.name['uz'])}</b> hali botga ulanmagan "
+                                 f"(yoki botni bloklagan). /leaders")
+
+
+# ------------------------------------------------------------------ my appeals / profile
+@router.message(F.text.in_(all_variants("m_my")))
+async def my_appeals(m: Message, state: FSMContext):
+    await state.clear()
+    lang = await lang_of(m.from_user.id)
+    rows = await db.all("SELECT * FROM tickets WHERE user_id=? ORDER BY id DESC LIMIT 10", m.from_user.id)
+    if not rows:
+        return await m.answer(t(lang, "no_appeals"))
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=f"#{r['id']} · {BY_ID[r['leader_id']].short[lang]} · {'⚪️' if r['closed'] else '🟢'}",
+        callback_data=f"T:{r['id']}")] for r in rows])
+    await m.answer(t(lang, "my_title"), reply_markup=kb)
+
+
+@router.callback_query(F.data.startswith("T:"))
+async def ticket_view(c: CallbackQuery):
+    lang = await lang_of(c.from_user.id)
+    tk = await db.ticket(int(c.data[2:]))
+    await c.answer()
+    if not tk or tk["user_id"] != c.from_user.id:
+        return
+    kb = None if tk["closed"] else InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=t(lang, "reply_btn"), callback_data=f"UR:{tk['id']}")]])
+    await c.message.answer(t(lang, "ticket_view", id=tk["id"], to=html.escape(BY_ID[tk["leader_id"]].short[lang]),
+                             st=t(lang, "closed" if tk["closed"] else "open")), reply_markup=kb)
+
+
+async def show_profile(m: Message, lang: str):
+    u = await db.user(m.chat.id)
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(lang, "profile_edit"), callback_data="pedit")]])
+    if not (u["full_name"] and u["status"] and u["phone"]):
+        return await m.answer(t(lang, "profile_empty"), reply_markup=menu_kb(lang))
+    await m.answer(t(lang, "profile", name=html.escape(u["full_name"]), status=t(lang, "status")[u["status"]],
+                     phone=html.escape(u["phone"])), reply_markup=kb)
+
+
+@router.message(F.text.in_(all_variants("m_profile")))
+async def profile(m: Message, state: FSMContext):
+    await state.clear()
+    await show_profile(m, await lang_of(m.from_user.id))
+
+
+@router.callback_query(F.data == "pedit")
+async def pedit(c: CallbackQuery, state: FSMContext):
+    lang = await lang_of(c.from_user.id)
+    await c.answer()
+    await state.clear()
+    await state.update_data(profile_only=True)
+    await state.set_state(Form.name)
+    await c.message.answer(t(lang, "ask_name"), reply_markup=cancel_kb(lang))
+
+
+# ------------------------------------------------------------------ conversation (user <-> leader)
+@router.callback_query(F.data.startswith("UR:"))
+async def user_reply_btn(c: CallbackQuery, state: FSMContext):
+    lang = await lang_of(c.from_user.id)
+    tk = await db.ticket(int(c.data[3:]))
+    await c.answer()
+    if not tk or tk["user_id"] != c.from_user.id:
+        return
+    if tk["closed"]:
+        return await c.message.answer(t(lang, "ticket_closed"))
+    await state.clear()
+    await state.set_state(Reply.user)
+    await state.update_data(ticket=tk["id"])
+    await c.message.answer(t(lang, "ask_reply"), reply_markup=cancel_kb(lang))
+
+
+async def user_to_leader(m: Message, bot: Bot, tid: int):
+    lang = await lang_of(m.from_user.id)
+    tk = await db.ticket(tid)
+    if tk["closed"]:
+        return await m.answer(t(lang, "ticket_closed"))
+    mid = await db.add_msg(tid, "user", m.chat.id, m.message_id)
+    ok = await deliver_user_msg(bot, await db.one("SELECT * FROM messages WHERE id=?", mid))
+    await m.answer(t(lang, "user_reply_sent") if ok else t(lang, "sent_pending", id=tid))
+
+
+@router.message(Reply.user, CONTENT)
+async def user_reply_msg(m: Message, state: FSMContext, bot: Bot):
+    tid = (await state.get_data())["ticket"]
+    await state.clear()
+    await user_to_leader(m, bot, tid)
+
+
+@router.callback_query(F.data.startswith("LR:"))
+async def leader_reply_btn(c: CallbackQuery, state: FSMContext):
+    tk = await db.ticket(int(c.data[3:]))
+    await c.answer()
+    if not tk or tk["leader_id"] not in await db.leader_of_chat(c.from_user.id):
+        return
+    await state.clear()
+    await state.set_state(Reply.leader)
+    await state.update_data(ticket=tk["id"])
+    await c.message.answer(f"✍️ <b>#{tk['id']}</b> — javobingizni yozing (matn, rasm, fayl, ovoz).\nBekor qilish: /cancel")
+
+
+async def leader_to_user(m: Message, bot: Bot, tid: int):
+    tk = await db.ticket(tid)
+    if await deliver_leader_msg(bot, tk, m):
+        await m.answer("✅ Yuborildi.")
+    else:
+        await m.answer("⚠️ Foydalanuvchiga yetkazib bo'lmadi (botni bloklagan bo'lishi mumkin).")
+
+
+@router.message(Reply.leader, CONTENT)
+async def leader_reply_msg(m: Message, state: FSMContext, bot: Bot):
+    tid = (await state.get_data())["ticket"]
+    await state.clear()
+    await leader_to_user(m, bot, tid)
+
+
+@router.callback_query(F.data.startswith("LC:"))
+async def leader_close(c: CallbackQuery, bot: Bot):
+    tk = await db.ticket(int(c.data[3:]))
+    await c.answer()
+    if not tk or tk["leader_id"] not in await db.leader_of_chat(c.from_user.id):
+        return
+    await db.run("UPDATE tickets SET closed=1 WHERE id=?", tk["id"])
+    try:
+        await c.message.edit_reply_markup(reply_markup=leader_kb(tk["id"], closed=True))
+    except TelegramBadRequest:
+        pass
+    await c.message.answer(f"✅ #{tk['id']} yopildi.")
+    lang = await lang_of(tk["user_id"])
+    try:
+        await bot.send_message(tk["user_id"], t(lang, "ticket_closed_user", id=tk["id"]))
+    except (TelegramForbiddenError, TelegramBadRequest):
+        pass
+
+
+@router.message(F.reply_to_message, CONTENT)
+async def swipe_reply(m: Message, bot: Bot, state: FSMContext):
+    """Xabarga 'reply' qilib yozish: rahbar -> foydalanuvchi, foydalanuvchi -> rahbar."""
+    if await state.get_state():
+        return await fallback(m, state)
+    tid = await db.mapped(m.chat.id, m.reply_to_message.message_id)
+    if not tid:
+        return await fallback(m, state)
+    tk = await db.ticket(tid)
+    if tk["user_id"] == m.from_user.id:
+        return await user_to_leader(m, bot, tid)
+    if tk["leader_id"] in await db.leader_of_chat(m.from_user.id):
+        return await leader_to_user(m, bot, tid)
+
+
+# ------------------------------------------------------------------ search by text / fallback
+@router.message(F.text, ~F.text.startswith("/"))
+async def fallback(m: Message, state: FSMContext = None):
+    if state and await state.get_state():
+        return
+    lang = await lang_of(m.from_user.id)
+    q = m.text.lower().strip()
+    if len(q) >= 3:
+        found = [l for l in LEADERS if any(q in s.lower() for d in (l.name, l.post, l.short) for s in d.values())]
+        if found:
+            return await m.answer(t(lang, "search_res"), reply_markup=leaders_kb(lang, found))
+    await m.answer(t(lang, "nomatch"), reply_markup=menu_kb(lang))
+
+
+# ------------------------------------------------------------------ admin
+admin = Router()
+admin.message.filter(F.chat.type == "private", F.from_user.id.in_(config.ADMIN_IDS))
+
+
+@admin.message(Command("leaders"))
+async def a_leaders(m: Message, bot: Bot):
+    uname = await bot_username(bot)
+    lines = ["<b>Rahbarlar va ulanish havolalari</b>\n(rahbar havolani o'z Telegramida ochib «Start» bosadi)\n"]
+    for l in LEADERS:
+        r = await db.one("SELECT tg_id, code FROM leader_accounts WHERE leader_id=?", l.id)
+        st = f"✅ <code>{r['tg_id']}</code>" if r["tg_id"] else "❌ ulanmagan"
+        lines.append(f"<b>{html.escape(l.short['uz'])}</b> — {html.escape(initials(l.name['uz']))}\n"
+                     f"id: <code>{l.id}</code> · {st}\nhttps://t.me/{uname}?start=lead_{r['code']}\n")
+    text = "\n".join(lines)
+    for i in range(0, len(text), 3800):
+        await m.answer(text[i:i + 3800], disable_web_page_preview=True)
+
+
+@admin.message(Command("bind"))
+async def a_bind(m: Message, command: CommandObject, bot: Bot):
+    p = (command.args or "").split()
+    if len(p) != 2 or p[0] not in BY_ID or not p[1].isdigit():
+        return await m.answer("Format: /bind <leader_id> <telegram_id>")
+    await db.run("UPDATE leader_accounts SET tg_id=? WHERE leader_id=?", int(p[1]), p[0])
+    await m.answer("✅ Ulandi.")
+    await flush_pending(bot, p[0])
+
+
+@admin.message(Command("unbind"))
+async def a_unbind(m: Message, command: CommandObject):
+    if (command.args or "") not in BY_ID:
+        return await m.answer("Format: /unbind <leader_id>")
+    await db.run("UPDATE leader_accounts SET tg_id=NULL WHERE leader_id=?", command.args)
+    await m.answer("✅ Uzildi.")
+
+
+@admin.message(Command("ban", "unban"))
+async def a_ban(m: Message, command: CommandObject):
+    if not (command.args or "").strip().isdigit():
+        return await m.answer("Format: /ban <telegram_id> yoki /unban <telegram_id>")
+    await db.set_user(int(command.args), banned=1 if command.command == "ban" else 0)
+    await m.answer("✅ Bajarildi.")
+
+
+@admin.message(Command("stats"))
+async def a_stats(m: Message):
+    n_u = (await db.one("SELECT COUNT(*) n FROM users"))["n"]
+    n_t = (await db.one("SELECT COUNT(*) n FROM tickets"))["n"]
+    n_o = (await db.one("SELECT COUNT(*) n FROM tickets WHERE closed=0"))["n"]
+    per = await db.all("SELECT leader_id, COUNT(*) n FROM tickets GROUP BY leader_id ORDER BY n DESC")
+    lines = [f"👥 Foydalanuvchilar: {n_u}\n📨 Murojaatlar: {n_t} (ochiq: {n_o})\n"]
+    lines += [f"• {html.escape(BY_ID[r['leader_id']].short['uz'])}: {r['n']}" for r in per]
+    await m.answer("\n".join(lines))
