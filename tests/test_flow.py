@@ -119,7 +119,9 @@ async def main():
         await say(U, "✍️ Murojaat yuborish"); await tap(U, "L:turarjoy"); await tap(U, "W:turarjoy")
         await say(U, f"m{i}"); await tap(U, "go")
     assert (await db.one("SELECT COUNT(*) n FROM tickets"))["n"] == config.MAX_APPEALS_PER_HOUR
-    print("OK")
+    dels = [m for m in LOG if isinstance(m, DeleteMessage)]
+    assert len(dels) > 15, len(dels)   # ekran xabarlari o'chirilmoqda
+    print("OK, o'chirilgan xabarlar:", len(dels))
     await db.c.close()
 
 asyncio.run(main())
