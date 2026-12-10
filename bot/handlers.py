@@ -25,21 +25,28 @@ CONTENT = (F.text | F.photo | F.document | F.video | F.voice | F.audio | F.video
 _card_cache: dict[str, str] = {}
 
 
-_ALBUMS: dict[tuple, list[int]] = {}
+_ALBUMS: dict[tuple, dict] = {}
+ALBUM_IDLE = 2.5     # shuncha soniya yangi rasm kelmasa, albom tugagan hisoblanadi
+ALBUM_MAX = 25       # eng ko'pi bilan kutish (soniya)
 
 
 async def album_ids(m: Message):
-    """Albom (bir nechta rasm) bitta murojaat bo'lishi uchun: birinchi xabar ~1 soniya kutib hammasini yig'adi.
+    """Albom (bir nechta rasm) bitta murojaat bo'lishi uchun: birinchi xabar yangi rasmlar kelishi to'xtaguncha kutadi.
     Albom a'zolari (ikkinchi, uchinchi...) uchun None qaytadi — ularni e'tiborsiz qoldirish kerak."""
     if not m.media_group_id:
         return [m.message_id]
     key = (m.chat.id, m.media_group_id)
+    now = asyncio.get_event_loop().time
     if key in _ALBUMS:
-        _ALBUMS[key].append(m.message_id)
+        _ALBUMS[key]["ids"].append(m.message_id)
+        _ALBUMS[key]["last"] = now()
         return None
-    _ALBUMS[key] = [m.message_id]
-    await asyncio.sleep(1.2)
-    return sorted(_ALBUMS.pop(key))
+    st = _ALBUMS[key] = {"ids": [m.message_id], "last": now()}
+    start = now()
+    while now() - st["last"] < ALBUM_IDLE and now() - start < ALBUM_MAX:
+        await asyncio.sleep(0.3)
+    _ALBUMS.pop(key, None)
+    return sorted(st["ids"])
 
 
 def ids_str(ids: list[int]) -> str | None:
@@ -439,7 +446,7 @@ async def f_text(m: Message, state: FSMContext):
     d = await state.get_data()
     u = await db.user(m.from_user.id)
     ld = BY_ID[d["leader"]]
-    await state.update_data(src_chat=m.chat.id, src_msg=ids[0], src_ids=ids, src_text=m.text)
+    await state.update_data(src_chat=m.chat.id, src_msg=ids[0], src_ids=ids, src_gid=m.media_group_id, src_text=m.text)
     await state.set_state(Form.confirm)
     kw = dict(to=html.escape(f"{ld.short[lang]} — {ld.name[lang]}"), name=html.escape(u["full_name"]),
               status=t(lang, "status")[u["status"]], phone=html.escape(u["phone"]))
@@ -449,6 +456,14 @@ async def f_text(m: Message, state: FSMContext):
         [InlineKeyboardButton(text=t(lang, "edit_text"), callback_data="rewrite")],
         [InlineKeyboardButton(text=t(lang, "cancel"), callback_data="cancel")]])
     await scr(m, body, reply_markup=kb)
+
+
+@router.message(Form.confirm, CONTENT)
+async def late_album_photo(m: Message, state: FSMContext):
+    """Albomning kech kelgan rasmi (tasdiqlash oynasi chiqqandan keyin) — murojaatga qo'shiladi."""
+    d = await state.get_data()
+    if m.media_group_id and m.media_group_id == d.get("src_gid"):
+        await state.update_data(src_ids=sorted(set(d["src_ids"]) | {m.message_id}))
 
 
 @router.callback_query(Form.confirm, F.data == "rewrite")

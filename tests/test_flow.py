@@ -16,7 +16,9 @@ from aiogram.types import (CallbackQuery, Chat, Message, MessageId, PhotoSize, U
 
 from bot import config
 from bot.db import db
+from bot import handlers as H
 from bot.handlers import admin, router
+H.ALBUM_IDLE = 0.4
 
 LOG = []
 _mid = [100]
@@ -132,12 +134,15 @@ async def main():
     async def photo():
         _uid[0] += 1
         await dp.feed_update(bot, Update(update_id=_uid[0], message=msg(V, "albom", photo=True, group="G1")))
-    await asyncio.gather(photo(), photo())
+    async def late():
+        await asyncio.sleep(0.3); await photo()
+    await asyncio.gather(photo(), photo(), late())
     conf = [m for m in LOG[n:] if isinstance(m, SendMessage) and m.chat_id == V and "Murojaatni tekshiring" in m.text]
     assert len(conf) == 1, f"albom uchun {len(conf)} ta tasdiqlash oynasi"
     n = len(LOG); await tap(V, "go")
     assert any(isinstance(m, CopyMessages) for m in LOG[n:]), "albom rahbarga nusxalanmadi"
     assert len(await db.all("SELECT id FROM tickets")) == k + 1
+    assert len((await db.one("SELECT ids FROM messages ORDER BY id DESC LIMIT 1"))["ids"].split(",")) == 3, "3 ta rasm bo'lishi kerak"
     # arxiv: yil -> oy -> kun -> murojaat
     n = len(LOG); await say(9000, "/murojaatlar")
     kb = [m for m in LOG[n:] if isinstance(m, SendMessage) and m.chat_id == 9000][-1].reply_markup.inline_keyboard
