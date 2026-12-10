@@ -1,3 +1,4 @@
+import asyncio
 import html
 import logging
 import re
@@ -22,6 +23,27 @@ router.callback_query.filter(F.message.chat.type == "private")
 
 CONTENT = (F.text | F.photo | F.document | F.video | F.voice | F.audio | F.video_note)
 _card_cache: dict[str, str] = {}
+
+
+_ALBUMS: dict[tuple, list[int]] = {}
+
+
+async def album_ids(m: Message):
+    """Albom (bir nechta rasm) bitta murojaat bo'lishi uchun: birinchi xabar ~1 soniya kutib hammasini yig'adi.
+    Albom a'zolari (ikkinchi, uchinchi...) uchun None qaytadi — ularni e'tiborsiz qoldirish kerak."""
+    if not m.media_group_id:
+        return [m.message_id]
+    key = (m.chat.id, m.media_group_id)
+    if key in _ALBUMS:
+        _ALBUMS[key].append(m.message_id)
+        return None
+    _ALBUMS[key] = [m.message_id]
+    await asyncio.sleep(1.2)
+    return sorted(_ALBUMS.pop(key))
+
+
+def ids_str(ids: list[int]) -> str | None:
+    return ",".join(map(str, ids)) if len(ids) > 1 else None
 
 
 class Form(StatesGroup):
@@ -160,6 +182,10 @@ async def deliver_user_msg(bot: Bot, msg_row) -> bool:
     try:
         if msg_row["text"]:      # matnli murojaat: bitta xabar, tugmalar shu xabarning o'zida
             sent = [await bot.send_message(tg, head + "\n\n" + html.escape(msg_row["text"]), reply_markup=kb)]
+        elif msg_row["ids"]:     # albom: tugmalar sarlavhada, ostida barcha rasmlar
+            h = await bot.send_message(tg, head, reply_markup=kb)
+            cs = await bot.copy_messages(tg, msg_row["src_chat"], [int(x) for x in msg_row["ids"].split(",")])
+            sent = [h, *cs]
         else:                    # rasm/fayl/ovoz: sarlavha + nusxa (tugmalar nusxada)
             h = await bot.send_message(tg, head)
             c = await bot.copy_message(tg, msg_row["src_chat"], msg_row["src_msg"], reply_markup=kb)
@@ -190,19 +216,26 @@ async def notify_admins(bot: Bot, text: str):
             pass
 
 
-async def deliver_leader_msg(bot: Bot, tk, src: Message) -> bool:
+async def deliver_leader_msg(bot: Bot, tk, src: Message, ids: list[int] | None = None) -> bool:
     lang = await lang_of(tk["user_id"])
     ld = BY_ID[tk["leader_id"]]
+    ids = ids or [src.message_id]
     kb = None if tk["closed"] else InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
         text=t(lang, "reply_btn"), callback_data=f"UR:{tk['id']}")]])
+    head = t(lang, "leader_answer", id=tk["id"], who=html.escape(ld.short[lang]))
     try:
-        h = await bot.send_message(tk["user_id"], t(lang, "leader_answer", id=tk["id"], who=html.escape(ld.short[lang])))
-        c = await bot.copy_message(tk["user_id"], src.chat.id, src.message_id, reply_markup=kb)
-        for m in (h.message_id, c.message_id):
-            await db.map_msg(tk["user_id"], m, tk["id"])
-        await db.add_msg(tk["id"], "leader", src.chat.id, src.message_id, delivered=1, text=src.text)
+        if len(ids) > 1:
+            h = await bot.send_message(tk["user_id"], head, reply_markup=kb)
+            sent = [h, *await bot.copy_messages(tk["user_id"], src.chat.id, ids)]
+        else:
+            h = await bot.send_message(tk["user_id"], head)
+            sent = [h, await bot.copy_message(tk["user_id"], src.chat.id, src.message_id, reply_markup=kb)]
+        for m in sent:
+            await db.map_msg(tk["user_id"], m.message_id, tk["id"])
+        await db.add_msg(tk["id"], "leader", src.chat.id, src.message_id, delivered=1, text=src.text, ids=ids_str(ids))
         return True
-    except (TelegramForbiddenError, TelegramBadRequest):
+    except (TelegramForbiddenError, TelegramBadRequest) as e:
+        log.error("Foydalanuvchiga yetkazib bo'lmadi (ticket %s): %s", tk["id"], e)
         return False
 
 
@@ -396,6 +429,9 @@ async def f_phone(m: Message, state: FSMContext):
 @router.message(Form.text, CONTENT)
 async def f_text(m: Message, state: FSMContext):
     lang = await lang_of(m.from_user.id)
+    ids = await album_ids(m)
+    if ids is None:          # albomning qolgan rasmlari — bitta tasdiqlash oynasi yetarli
+        return
     if m.text and len(m.text) > config.MAX_TEXT:
         return await scr(m, t(lang, "too_long", n=config.MAX_TEXT))
     if (m.caption or "") and len(m.caption) > 1000:
@@ -403,7 +439,7 @@ async def f_text(m: Message, state: FSMContext):
     d = await state.get_data()
     u = await db.user(m.from_user.id)
     ld = BY_ID[d["leader"]]
-    await state.update_data(src_chat=m.chat.id, src_msg=m.message_id, src_text=m.text)
+    await state.update_data(src_chat=m.chat.id, src_msg=ids[0], src_ids=ids, src_text=m.text)
     await state.set_state(Form.confirm)
     kw = dict(to=html.escape(f"{ld.short[lang]} — {ld.name[lang]}"), name=html.escape(u["full_name"]),
               status=t(lang, "status")[u["status"]], phone=html.escape(u["phone"]))
@@ -437,7 +473,7 @@ async def go(c: CallbackQuery, state: FSMContext, bot: Bot):
     if await db.recent_count(uid) >= config.MAX_APPEALS_PER_HOUR:
         return await c.message.answer(t(lang, "ratelimit", n=config.MAX_APPEALS_PER_HOUR), reply_markup=menu_kb(lang))
     tid = await db.new_ticket(uid, d["leader"], u["full_name"], u["status"], u["phone"], c.from_user.username)
-    mid = await db.add_msg(tid, "user", d["src_chat"], d["src_msg"], text=d.get("src_text"))
+    mid = await db.add_msg(tid, "user", d["src_chat"], d["src_msg"], text=d.get("src_text"), ids=ids_str(d.get("src_ids") or []))
     ok = await deliver_user_msg(bot, await db.one("SELECT * FROM messages WHERE id=?", mid))
     if ok:
         await c.message.answer(t(lang, "sent", id=tid), reply_markup=menu_kb(lang))
@@ -518,21 +554,24 @@ async def user_reply_btn(c: CallbackQuery, state: FSMContext):
     await scr(c.message, t(lang, "ask_reply"), reply_markup=cancel_kb(lang))
 
 
-async def user_to_leader(m: Message, bot: Bot, tid: int):
+async def user_to_leader(m: Message, bot: Bot, tid: int, ids: list[int] | None = None):
     lang = await lang_of(m.from_user.id)
     tk = await db.ticket(tid)
     if tk["closed"]:
         return await done(m, t(lang, "ticket_closed"))
-    mid = await db.add_msg(tid, "user", m.chat.id, m.message_id, text=m.text)
+    mid = await db.add_msg(tid, "user", m.chat.id, (ids or [m.message_id])[0], text=m.text, ids=ids_str(ids or []))
     ok = await deliver_user_msg(bot, await db.one("SELECT * FROM messages WHERE id=?", mid))
     await done(m, t(lang, "user_reply_sent") if ok else t(lang, "sent_pending", id=tid))
 
 
 @router.message(Reply.user, CONTENT)
 async def user_reply_msg(m: Message, state: FSMContext, bot: Bot):
+    ids = await album_ids(m)
+    if ids is None:
+        return
     tid = (await state.get_data())["ticket"]
     await state.clear()
-    await user_to_leader(m, bot, tid)
+    await user_to_leader(m, bot, tid, ids)
 
 
 @router.callback_query(F.data.startswith("LR:"))
@@ -547,9 +586,9 @@ async def leader_reply_btn(c: CallbackQuery, state: FSMContext):
     await scr(c.message, f"✍️ <b>#{tk['id']}</b> — javobingizni yozing (matn, rasm, fayl, ovoz).\nBekor qilish: /cancel")
 
 
-async def leader_to_user(m: Message, bot: Bot, tid: int):
+async def leader_to_user(m: Message, bot: Bot, tid: int, ids: list[int] | None = None):
     tk = await db.ticket(tid)
-    if await deliver_leader_msg(bot, tk, m):
+    if await deliver_leader_msg(bot, tk, m, ids):
         await done(m, "✅ Yuborildi.")
     else:
         await done(m, "⚠️ Foydalanuvchiga yetkazib bo'lmadi (botni bloklagan bo'lishi mumkin).")
@@ -557,9 +596,12 @@ async def leader_to_user(m: Message, bot: Bot, tid: int):
 
 @router.message(Reply.leader, CONTENT)
 async def leader_reply_msg(m: Message, state: FSMContext, bot: Bot):
+    ids = await album_ids(m)
+    if ids is None:
+        return
     tid = (await state.get_data())["ticket"]
     await state.clear()
-    await leader_to_user(m, bot, tid)
+    await leader_to_user(m, bot, tid, ids)
 
 
 @router.callback_query(F.data.startswith("LC:"))
@@ -696,8 +738,12 @@ async def arch_cb(c: CallbackQuery):
         await wipe(msg.bot, msg.chat.id)
         for r in media:      # media avval yuboriladi, ekran xabari oxirida (tugma doim pastda)
             try:
-                cm = await msg.bot.copy_message(msg.chat.id, r["src_chat"], r["src_msg"])
-                track(msg.chat.id, cm.message_id)
+                if r["ids"]:
+                    cms = await msg.bot.copy_messages(msg.chat.id, r["src_chat"], [int(x) for x in r["ids"].split(",")])
+                else:
+                    cms = [await msg.bot.copy_message(msg.chat.id, r["src_chat"], r["src_msg"])]
+                for cm in cms:
+                    track(msg.chat.id, cm.message_id)
             except Exception:
                 pass
         sm = await msg.answer(text, reply_markup=kb)

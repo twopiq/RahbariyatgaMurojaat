@@ -10,7 +10,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.base import BaseSession
 from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.methods import (AnswerCallbackQuery, CopyMessage, DeleteMessage, EditMessageReplyMarkup, GetMe,
+from aiogram.methods import (AnswerCallbackQuery, CopyMessage, CopyMessages, DeleteMessage, EditMessageReplyMarkup, GetMe,
                              SendMessage, SendPhoto)
 from aiogram.types import (CallbackQuery, Chat, Message, MessageId, PhotoSize, Update, User, Contact)
 
@@ -36,6 +36,8 @@ class Fake(BaseSession):
             else:
                 kw["text"] = method.text
             return Message(message_id=_mid[0], date=dt.datetime.now(), chat=Chat(id=method.chat_id, type="private"), **kw)
+        if isinstance(method, CopyMessages):
+            return [MessageId(message_id=_mid[0] + i + 1) for i, _ in enumerate(method.message_ids)]
         if isinstance(method, CopyMessage):
             _mid[0] += 1
             return MessageId(message_id=_mid[0])
@@ -50,10 +52,11 @@ dp.include_router(admin); dp.include_router(router)
 _uid = [0]
 
 
-def msg(uid, text=None, reply_to=None, contact=None):
+def msg(uid, text=None, reply_to=None, contact=None, photo=False, group=None):
     _mid[0] += 1
-    return Message(message_id=_mid[0], date=dt.datetime.now(), chat=Chat(id=uid, type="private"),
-                   from_user=User(id=uid, is_bot=False, first_name="U", username=f"u{uid}"), text=text,
+    extra = dict(photo=[PhotoSize(file_id='F', file_unique_id='u', width=1, height=1)], media_group_id=group, caption=text) if photo else {}
+    return Message(**extra, message_id=_mid[0], date=dt.datetime.now(), chat=Chat(id=uid, type="private"),
+                   from_user=User(id=uid, is_bot=False, first_name="U", username=f"u{uid}"), text=None if photo else text,
                    reply_to_message=reply_to, contact=contact)
 
 
@@ -119,6 +122,22 @@ async def main():
         await say(U, "✍️ Murojaat yuborish"); await tap(U, "L:turarjoy"); await tap(U, "W:turarjoy")
         await say(U, f"m{i}"); await tap(U, "go")
     assert (await db.one("SELECT COUNT(*) n FROM tickets"))["n"] == config.MAX_APPEALS_PER_HOUR
+    # albom: 2 ta rasm = bitta tasdiqlash oynasi va bitta murojaat (alohida foydalanuvchi: limit tegmasin)
+    V = 1002
+    await say(V, "/start"); await tap(V, "lang:uz"); await say(V, "✍️ Murojaat yuborish")
+    await tap(V, "L:rektor"); await tap(V, "W:rektor")
+    await say(V, "Vali Aliyev"); await tap(V, "S:staff"); await say(V, "+998901112233")
+    n = len(LOG); k = len((await db.all("SELECT id FROM tickets")))
+
+    async def photo():
+        _uid[0] += 1
+        await dp.feed_update(bot, Update(update_id=_uid[0], message=msg(V, "albom", photo=True, group="G1")))
+    await asyncio.gather(photo(), photo())
+    conf = [m for m in LOG[n:] if isinstance(m, SendMessage) and m.chat_id == V and "Murojaatni tekshiring" in m.text]
+    assert len(conf) == 1, f"albom uchun {len(conf)} ta tasdiqlash oynasi"
+    n = len(LOG); await tap(V, "go")
+    assert any(isinstance(m, CopyMessages) for m in LOG[n:]), "albom rahbarga nusxalanmadi"
+    assert len(await db.all("SELECT id FROM tickets")) == k + 1
     # arxiv: yil -> oy -> kun -> murojaat
     n = len(LOG); await say(9000, "/murojaatlar")
     kb = [m for m in LOG[n:] if isinstance(m, SendMessage) and m.chat_id == 9000][-1].reply_markup.inline_keyboard
@@ -127,7 +146,7 @@ async def main():
         n = len(LOG); await tap(9000, d)
         out = [m for m in LOG[n:] if isinstance(m, SendMessage) and m.chat_id == 9000][-1]
         kb = out.reply_markup.inline_keyboard
-    assert "Murojaat #" in out.text and "Ali Valiyev" in out.text, out.text
+    assert "Murojaat #" in out.text and "+998" in out.text, out.text
     n = len(LOG); await say(U, "/murojaatlar")   # oddiy foydalanuvchi -> ruxsat yo'q
     assert any("faqat adminlar" in (getattr(m, "text", "") or "") for m in LOG[n:])
     dels = [m for m in LOG if isinstance(m, DeleteMessage)]
