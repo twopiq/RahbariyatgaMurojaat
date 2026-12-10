@@ -200,7 +200,7 @@ async def deliver_leader_msg(bot: Bot, tk, src: Message) -> bool:
         c = await bot.copy_message(tk["user_id"], src.chat.id, src.message_id, reply_markup=kb)
         for m in (h.message_id, c.message_id):
             await db.map_msg(tk["user_id"], m, tk["id"])
-        await db.add_msg(tk["id"], "leader", src.chat.id, src.message_id, delivered=1)
+        await db.add_msg(tk["id"], "leader", src.chat.id, src.message_id, delivered=1, text=src.text)
         return True
     except (TelegramForbiddenError, TelegramBadRequest):
         return False
@@ -594,6 +594,115 @@ async def swipe_reply(m: Message, bot: Bot, state: FSMContext):
         return await user_to_leader(m, bot, tid)
     if tk["leader_id"] in await db.leader_of_chat(m.from_user.id):
         return await leader_to_user(m, bot, tid)
+
+
+
+# ------------------------------------------------------------------ arxiv: yil -> oy -> kun -> murojaat
+MONTHS = ["", "Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"]
+TZ = "'+5 hours'"   # O'zbekiston vaqti (UTC+5)
+
+
+async def arch_where(uid: int):
+    """Admin hammasini, rahbar faqat o'ziga yo'llanganlarni ko'radi."""
+    if uid in config.ADMIN_IDS:
+        return "1=1", []
+    ids = await db.leader_of_chat(uid)
+    if not ids:
+        return None, []
+    return f"leader_id IN ({','.join('?' * len(ids))})", list(ids)
+
+
+def grid(buttons: list, per_row: int) -> list:
+    return [buttons[i:i + per_row] for i in range(0, len(buttons), per_row)]
+
+
+def btn(text: str, data: str) -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=text, callback_data=data)
+
+
+@router.message(Command("murojaatlar"))
+async def arch_cmd(m: Message, state: FSMContext):
+    await state.clear()
+    eat(m)
+    await arch_years(m, m.from_user.id)
+
+
+async def arch_years(msg: Message, uid: int):
+    w, a = await arch_where(uid)
+    if not w:
+        return await scr(msg, "⛔️ Bu bo'lim faqat adminlar va rahbarlar uchun.")
+    rows = await db.all(f"SELECT strftime('%Y', created, {TZ}) y, COUNT(*) n FROM tickets WHERE {w} GROUP BY y ORDER BY y DESC", *a)
+    if not rows:
+        return await scr(msg, "📂 Murojaatlar hali yo'q.")
+    kb = grid([btn(f"{r['y']} ({r['n']})", f"A:m:{r['y']}") for r in rows], 2)
+    await scr(msg, "📂 <b>Murojaatlar</b>\nYilni tanlang:", reply_markup=InlineKeyboardMarkup(inline_keyboard=kb))
+
+
+@router.callback_query(F.data.startswith("A:"))
+async def arch_cb(c: CallbackQuery):
+    await c.answer()
+    msg, uid = c.message, c.from_user.id
+    w, a = await arch_where(uid)
+    if not w:
+        return
+    parts = c.data.split(":")
+    kind, arg = parts[1], (parts[2] if len(parts) > 2 else "")
+    if kind == "y":
+        return await arch_years(msg, uid)
+    if kind == "m" and re.fullmatch(r"\d{4}", arg):                       # oylar
+        rows = await db.all(f"SELECT strftime('%m', created, {TZ}) mo, COUNT(*) n FROM tickets WHERE {w} "
+                            f"AND strftime('%Y', created, {TZ})=? GROUP BY mo ORDER BY mo DESC", *a, arg)
+        kb = grid([btn(f"{MONTHS[int(r['mo'])]} ({r['n']})", f"A:d:{arg}-{r['mo']}") for r in rows], 2)
+        kb.append([btn("⬅️ Orqaga", "A:y")])
+        return await scr(msg, f"📂 <b>{arg}</b>\nOyni tanlang:", reply_markup=InlineKeyboardMarkup(inline_keyboard=kb))
+    if kind == "d" and re.fullmatch(r"\d{4}-\d{2}", arg):                  # kunlar
+        rows = await db.all(f"SELECT strftime('%d', created, {TZ}) d, COUNT(*) n FROM tickets WHERE {w} "
+                            f"AND strftime('%Y-%m', created, {TZ})=? GROUP BY d ORDER BY d DESC", *a, arg)
+        kb = grid([btn(f"{int(r['d'])}-kun ({r['n']})", f"A:t:{arg}-{r['d']}") for r in rows], 3)
+        kb.append([btn("⬅️ Orqaga", f"A:m:{arg[:4]}")])
+        y, mo = arg.split("-")
+        return await scr(msg, f"📂 <b>{MONTHS[int(mo)]} {y}</b>\nKunni tanlang:",
+                         reply_markup=InlineKeyboardMarkup(inline_keyboard=kb))
+    if kind == "t" and re.fullmatch(r"\d{4}-\d{2}-\d{2}", arg):            # shu kundagi murojaat raqamlari
+        rows = await db.all(f"SELECT id, leader_id, closed FROM tickets WHERE {w} "
+                            f"AND date(created, {TZ})=? ORDER BY id DESC LIMIT 80", *a, arg)
+        kb = grid([btn(f"#{r['id']} {'⚪️' if r['closed'] else '🟢'} {BY_ID[r['leader_id']].short['uz'][:16]}",
+                       f"A:v:{r['id']}") for r in rows], 2)
+        kb.append([btn("⬅️ Orqaga", f"A:d:{arg[:7]}")])
+        y, mo, d = arg.split("-")
+        return await scr(msg, f"📂 <b>{int(d)}-{MONTHS[int(mo)].lower()} {y}</b>\nMurojaat raqamini tanlang (🟢 ochiq, ⚪️ yopilgan):",
+                         reply_markup=InlineKeyboardMarkup(inline_keyboard=kb))
+    if kind == "v" and arg.isdigit():                                       # bitta murojaat
+        tk = await db.one(f"SELECT *, date(created, {TZ}) day FROM tickets WHERE id=? AND {w}", int(arg), *a)
+        if not tk:
+            return
+        ld = BY_ID[tk["leader_id"]]
+        uname = f"@{tk['username']}" if tk["username"] else "—"
+        head = (f"📨 <b>Murojaat #{tk['id']}</b> — {'⚪️ yopilgan' if tk['closed'] else '🟢 ochiq'}\n"
+                f"🎯 {html.escape(ld.name['uz'])} ({html.escape(ld.post['uz'])})\n"
+                f"👤 {html.escape(tk['name'])} · {T['uz']['status'][tk['status']]}\n"
+                f"📞 {html.escape(tk['phone'])} · {uname} · <code>{tk['user_id']}</code>\n")
+        ms = await db.all(f"SELECT *, strftime('%d.%m %H:%M', created, {TZ}) t FROM messages WHERE ticket_id=? ORDER BY id", tk["id"])
+        body, media = "", []
+        for r in ms:
+            who = "👤" if r["sender"] == "user" else "🧑‍💼"
+            if r["text"]:
+                body += f"\n{who} <i>{r['t']}</i>\n{html.escape(r['text'])}\n"
+            else:
+                body += f"\n{who} <i>{r['t']}</i>\n📎 (fayl / rasm / ovoz — pastda)\n"
+                media.append(r)
+        text = (head + body)[:3900]
+        kb = InlineKeyboardMarkup(inline_keyboard=[[btn("⬅️ Orqaga", f"A:t:{tk['day']}")]])
+        await wipe(msg.bot, msg.chat.id)
+        for r in media:      # media avval yuboriladi, ekran xabari oxirida (tugma doim pastda)
+            try:
+                cm = await msg.bot.copy_message(msg.chat.id, r["src_chat"], r["src_msg"])
+                track(msg.chat.id, cm.message_id)
+            except Exception:
+                pass
+        sm = await msg.answer(text, reply_markup=kb)
+        track(msg.chat.id, sm.message_id)
+        return
 
 
 # ------------------------------------------------------------------ search by text / fallback

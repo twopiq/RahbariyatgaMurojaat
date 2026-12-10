@@ -119,6 +119,17 @@ async def main():
         await say(U, "✍️ Murojaat yuborish"); await tap(U, "L:turarjoy"); await tap(U, "W:turarjoy")
         await say(U, f"m{i}"); await tap(U, "go")
     assert (await db.one("SELECT COUNT(*) n FROM tickets"))["n"] == config.MAX_APPEALS_PER_HOUR
+    # arxiv: yil -> oy -> kun -> murojaat
+    n = len(LOG); await say(9000, "/murojaatlar")
+    kb = [m for m in LOG[n:] if isinstance(m, SendMessage) and m.chat_id == 9000][-1].reply_markup.inline_keyboard
+    for _ in range(4):
+        d = kb[0][0].callback_data; print("arxiv ->", kb[0][0].text, d)
+        n = len(LOG); await tap(9000, d)
+        out = [m for m in LOG[n:] if isinstance(m, SendMessage) and m.chat_id == 9000][-1]
+        kb = out.reply_markup.inline_keyboard
+    assert "Murojaat #" in out.text and "Ali Valiyev" in out.text, out.text
+    n = len(LOG); await say(U, "/murojaatlar")   # oddiy foydalanuvchi -> ruxsat yo'q
+    assert any("faqat adminlar" in (getattr(m, "text", "") or "") for m in LOG[n:])
     dels = [m for m in LOG if isinstance(m, DeleteMessage)]
     assert len(dels) > 15, len(dels)   # ekran xabarlari o'chirilmoqda
     print("OK, o'chirilgan xabarlar:", len(dels))
