@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>TTYSI · Rahbariyatga murojaat</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script async src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -116,16 +116,23 @@ label.l{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
     <div class="logo"><svg viewBox="0 0 48 48" fill="none"><path d="M13 15h22M24 15v20" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/></svg></div>
     <div class="t"><h1 id="ttl">TTYSI</h1><small id="sub"></small></div>
   </header>
-  <main id="view"></main>
+  <main id="view"><div class="spin" style="flex-direction:column;align-items:center;gap:14px"><i></i>
+    <div id="lt" style="color:var(--muted);font-size:14px;text-align:center">Yuklanmoqda…</div></div></main>
   <nav class="tabs" id="tabs"></nav>
 </div>
 <script>
-const tg = window.Telegram && Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#F4F3EF'); tg.setBackgroundColor('#F4F3EF'); } catch (e) {} }
+let tg = null;
+function initTg() {
+  tg = window.Telegram && Telegram.WebApp;
+  if (!tg) return;
+  tg.ready(); tg.expand();
+  try { tg.setHeaderColor('#F4F3EF'); tg.setBackgroundColor('#F4F3EF'); } catch (e) {}
+  tg.BackButton.onClick(() => back());
+}
 
 /* ---------- i18n ---------- */
 const I = {
-uz:{appTitle:"Rahbariyatga murojaat",appSub:"Toshkent to'qimachilik va yengil sanoat instituti",
+uz:{loading:"Yuklanmoqda…",slow:"Internet sekin ishlayapti, kuting…",eTimeout:"Server javob bermayapti (vaqt tugadi)",eNet2:"Serverga ulanib bo'lmadi",retry:"Qayta urinish",details:"Tafsilot",appTitle:"Rahbariyatga murojaat",appSub:"Toshkent to'qimachilik va yengil sanoat instituti",
   tabLeaders:"Rahbarlar",tabAppeals:"Murojaatlar",tabArchive:"Arxiv",tabProfile:"Profil",
   heroT:"Kimga murojaat qilmoqchisiz?",heroP:"Rahbarni tanlang va murojaatingizni yozing. Javob shu yerda va Telegramda keladi.",
   search:"Ism yoki lavozim bo'yicha qidirish",gRector:"Rektor",gProrector:"Prorektorlar",gFaculty:"Fakultet dekanlari",gOther:"Boshqa xodimlar",
@@ -142,7 +149,7 @@ uz:{appTitle:"Rahbariyatga murojaat",appSub:"Toshkent to'qimachilik va yengil sa
   eLong:"Matn juda uzun",eRate:"Soatiga 5 tadan ko'p yangi murojaat yuborib bo'lmaydi",eNet:"Xatolik. Qayta urinib ko'ring",eAuth:"Ilovani Telegram ichidan oching",
   months_:["","Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentabr","Oktabr","Noyabr","Dekabr"],today:"Bugun",
   noRes:"Hech narsa topilmadi"},
-ru:{appTitle:"Обращение к руководству",appSub:"Ташкентский институт текстильной и лёгкой промышленности",
+ru:{loading:"Загрузка…",slow:"Медленное соединение, подождите…",eTimeout:"Сервер не отвечает (время вышло)",eNet2:"Не удалось подключиться к серверу",retry:"Повторить",details:"Подробности",appTitle:"Обращение к руководству",appSub:"Ташкентский институт текстильной и лёгкой промышленности",
   tabLeaders:"Руководство",tabAppeals:"Обращения",tabArchive:"Архив",tabProfile:"Профиль",
   heroT:"К кому вы хотите обратиться?",heroP:"Выберите руководителя и напишите обращение. Ответ придёт здесь и в Telegram.",
   search:"Поиск по имени или должности",gRector:"Ректор",gProrector:"Проректоры",gFaculty:"Деканы факультетов",gOther:"Другие сотрудники",
@@ -159,7 +166,7 @@ ru:{appTitle:"Обращение к руководству",appSub:"Ташкен
   eLong:"Слишком длинный текст",eRate:"Нельзя отправлять более 5 новых обращений в час",eNet:"Ошибка. Попробуйте ещё раз",eAuth:"Откройте приложение внутри Telegram",
   months_:["","Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"],today:"Сегодня",
   noRes:"Ничего не найдено"},
-en:{appTitle:"Contact the leadership",appSub:"Tashkent Institute of Textile and Light Industry",
+en:{loading:"Loading…",slow:"Slow connection, please wait…",eTimeout:"The server is not responding (timed out)",eNet2:"Could not connect to the server",retry:"Retry",details:"Details",appTitle:"Contact the leadership",appSub:"Tashkent Institute of Textile and Light Industry",
   tabLeaders:"Leadership",tabAppeals:"Appeals",tabArchive:"Archive",tabProfile:"Profile",
   heroT:"Who would you like to contact?",heroP:"Choose a leader and write your appeal. The reply arrives here and in Telegram.",
   search:"Search by name or position",gRector:"Rector",gProrector:"Vice-Rectors",gFaculty:"Faculty deans",gOther:"Other staff",
@@ -186,17 +193,33 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const view = $("#view");
 
+const API_TIMEOUT = 15000;
 async function api(path, opts = {}) {
-  const r = await fetch(path, {method: opts.body ? "POST" : "GET", headers: {"Content-Type":"application/json","X-Init-Data": tg ? tg.initData : ""},
-    body: opts.body ? JSON.stringify(opts.body) : undefined});
-  let j = {}; try { j = await r.json(); } catch (e) {}
-  if (!r.ok) { const e = new Error(j.error || "net"); e.code = j.error || "net"; throw e; }
-  return j;
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), opts.timeout || API_TIMEOUT);
+  try {
+    const r = await fetch(path, {method: opts.body ? "POST" : "GET", signal: ac.signal,
+      headers: {"Content-Type":"application/json","X-Init-Data": tg ? tg.initData : ""},
+      body: opts.body ? JSON.stringify(opts.body) : undefined});
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) { const e = new Error(j.error || ("http " + r.status)); e.code = j.error || "http"; e.status = r.status; e.api = true; throw e; }
+    return j;
+  } catch (e) {
+    if (e.api) throw e;
+    const x = new Error(e.message); x.code = e.name === "AbortError" ? "timeout" : "offline"; throw x;
+  } finally { clearTimeout(tm); }
 }
 function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2400); }
-const ERR = {name:"eName",phone:"ePhone",status:"eStatus",empty:"eEmpty",too_long:"eLong",ratelimit:"eRate",auth:"eAuth"};
+const ERR = {timeout:"eTimeout",offline:"eNet2",name:"eName",phone:"ePhone",status:"eStatus",empty:"eEmpty",too_long:"eLong",ratelimit:"eRate",auth:"eAuth"};
 const errText = e => L(ERR[e.code] || "eNet");
 const haptic = t => { try { tg.HapticFeedback.notificationOccurred(t); } catch (e) {} };
+function errBox(e, retry) {
+  const d = esc((e.code || "") + (e.status ? " " + e.status : "") + (e.message && e.message !== e.code ? " · " + e.message : ""));
+  const id = "rt" + Math.random().toString(36).slice(2, 7);
+  setTimeout(() => { const b = document.getElementById(id); if (b && retry) b.onclick = retry; }, 0);
+  return `<div class="empty" style="padding-top:60px"><div style="font-size:17px;color:var(--text);font-weight:600;margin-bottom:6px">${errText(e)}</div>
+    <div class="note" style="margin:0 0 16px;word-break:break-all">${L("details")}: ${d}</div>
+    ${retry ? `<button class="btn" id="${id}" style="max-width:260px;margin:0 auto">${L("retry")}</button>` : ""}</div>`;
+}
 const spin = () => `<div class="spin"><i></i></div>`;
 const svg = {
   people:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.8c2 .6 3.2 2.3 3.5 5.2"/></svg>',
@@ -224,7 +247,6 @@ function chrome(opts) {  // opts: {tabs, back, chat}
   view.className = opts.chat ? "chat" : "";
   if (tg) { if (S.stack.length) tg.BackButton.show(); else tg.BackButton.hide(); }
 }
-if (tg) tg.BackButton.onClick(() => back());
 function back() { stopPoll(); const prev = S.stack.pop(); if (prev) prev(); else go(S.tab); }
 function push(fn) { S.stack.push(fn); }
 function go(tab) {
@@ -291,7 +313,7 @@ function pageAppeals() {
   view.innerHTML = (boxes.length > 1 ? `<div class="tabs2">${boxes.map(([k, l]) => `<button data-b="${k}" class="${S.boxSel === k ? "on" : ""}">${L(l)}</button>`).join("")}</div>` : "") + `<div id="tl">${spin()}</div>`;
   view.querySelectorAll(".tabs2 button").forEach(b => b.onclick = () => { S.boxSel = b.dataset.b; pageAppeals(); });
   api("/api/tickets?box=" + S.boxSel).then(r => { $("#tl").innerHTML = ticketList(r.tickets, S.boxSel);
-    bindRows(() => pageAppeals()); }).catch(e => $("#tl").innerHTML = `<div class="empty">${errText(e)}</div>`);
+    bindRows(() => pageAppeals()); }).catch(e => $("#tl").innerHTML = errBox(e, pageAppeals));
 }
 function ticketList(ts, box) {
   if (!ts.length) return `<div class="empty">${svg.empty}<div>${L("noAppeals")}</div></div>`;
@@ -345,7 +367,7 @@ async function openTicket(id, backOverride) {
       if (first) { mine = head.role === "leader" ? "leader" : "user"; }
       if (r.messages.length) { msgs = msgs.concat(r.messages); last = msgs[msgs.length - 1].id; }
       if (first) build(); else { if ($("#st")) $("#st").textContent = head.closed ? L("closed") : L("open"); if (r.messages.length) render(); }
-    } catch (e) { if (!head) view.innerHTML = `<div class="empty">${errText(e)}</div>`; }
+    } catch (e) { if (!head) { stopPoll(); view.innerHTML = errBox(e, () => openTicket(id, null)); } }
   };
   await tick();
   S.poll = setInterval(tick, 3500);
@@ -368,7 +390,7 @@ async function pageArchive() {
     $("#ar").innerHTML = `<div class="note" style="margin:0 0 10px">${L(r.level === "years" ? "years" : r.level === "months" ? "months" : "days")}</div>
       <div class="grid">${r.items.map(i => `<div class="cell" data-k="${i.k}"><b>${label(i.k)}</b><span>${i.n} ${L("cnt")}</span></div>`).join("")}</div>`;
     view.querySelectorAll(".cell").forEach(c => c.onclick = () => { const k = c.dataset.k; if (r.level === "years") S.arch.y = k; else if (r.level === "months") S.arch.m = k; else S.arch.d = k; pageArchive(); });
-  } catch (e) { $("#ar").innerHTML = `<div class="empty">${errText(e)}</div>`; }
+  } catch (e) { $("#ar").innerHTML = errBox(e, pageArchive); }
 }
 
 /* ---------- Profil ---------- */
@@ -409,7 +431,26 @@ async function boot(keepView) {
     go("leaders");
   }
 }
-boot().catch(e => { view.innerHTML = `<div class="empty">${e.code === "auth" ? I.uz.eAuth : I.uz.eNet}</div>`; });
+let booted = false;
+function startBoot() {
+  chrome({tabs: false}); setHeader("TTYSI", "");
+  view.innerHTML = `<div class="spin" style="flex-direction:column;align-items:center;gap:14px"><i></i><div id="lt" style="color:var(--muted);font-size:14px;text-align:center">${L("loading")}</div></div>`;
+  const slow = setTimeout(() => { const t = $("#lt"); if (t) t.textContent = L("slow"); }, 6000);
+  boot().then(() => { booted = true; }).catch(e => { view.innerHTML = errBox(e, startBoot); chrome({tabs: false}); })
+    .finally(() => clearTimeout(slow));
+}
+window.addEventListener("unhandledrejection", e => { if (!booted) view.innerHTML = errBox(e.reason || {code: "js"}, startBoot); });
+window.addEventListener("error", e => { if (!booted) view.innerHTML = errBox({code: "js", message: e.message}, startBoot); });
+// telegram-web-app.js sekin yuklansa ham sahifa qotib qolmasin: 10 soniyagacha kutamiz
+(function waitTg(t0) {
+  if (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== undefined) {
+    initTg();
+    return tg.initData ? startBoot() : (view.innerHTML = errBox({code: "auth"}, null));
+  }
+  if (Date.now() - t0 > 10000) return (view.innerHTML = errBox({code: "timeout", message: "telegram-web-app.js"}, () => location.reload()));
+  const t = $("#lt"); if (t && Date.now() - t0 > 5000) t.textContent = L("slow");
+  setTimeout(() => waitTg(t0), 150);
+})(Date.now());
 </script>
 </body>
 </html>
