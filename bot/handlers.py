@@ -84,20 +84,9 @@ def menu_kb(lang: str) -> ReplyKeyboardMarkup:
 
 
 def leaders_kb(lang: str, items=None, page: int = 0) -> InlineKeyboardMarkup:
-    """Ro'yxat 5 tadan sahifalanadi (items berilsa — qidiruv natijasi, sahifasiz)."""
-    paged = items is None
-    items = items or LEADERS
-    size = config.PAGE_SIZE
-    pages = max(1, -(-len(items) // size))
-    page = min(max(page, 0), pages - 1)
-    chunk = items[page * size:(page + 1) * size] if paged else items
-    rows = [[InlineKeyboardButton(text=f"{l.short[lang]} — {initials(l.name[lang])}", callback_data=f"L:{l.id}:{page}")]
-            for l in chunk]
-    if paged and pages > 1:
-        rows.append([
-            InlineKeyboardButton(text="◀️" if page > 0 else " ", callback_data=f"P:{page - 1}" if page > 0 else "noop"),
-            InlineKeyboardButton(text=f"{page + 1}/{pages}", callback_data="noop"),
-            InlineKeyboardButton(text="▶️" if page < pages - 1 else " ", callback_data=f"P:{page + 1}" if page < pages - 1 else "noop")])
+    """Barcha rahbarlar bitta ro'yxatda (items berilsa — qidiruv natijasi)."""
+    rows = [[InlineKeyboardButton(text=f"{l.short[lang]} — {initials(l.name[lang])}", callback_data=f"L:{l.id}")]
+            for l in (items or LEADERS)]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -356,7 +345,7 @@ async def leader_card(c: CallbackQuery, bot: Bot):
         return await c.answer()
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=t(lang, "write"), callback_data=f"W:{ld.id}")],
-        [InlineKeyboardButton(text=t(lang, "back"), callback_data=f"P:{page}")]])
+        [InlineKeyboardButton(text=t(lang, "back"), callback_data="P:0")]])
     await c.answer()
     await send_card(bot, c.message.chat.id, ld, lang, kb)
 
