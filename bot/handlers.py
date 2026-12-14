@@ -85,7 +85,7 @@ def menu_kb(lang: str) -> ReplyKeyboardMarkup:
 
 def leaders_kb(lang: str, items=None, page: int = 0) -> InlineKeyboardMarkup:
     """Barcha rahbarlar bitta ro'yxatda (items berilsa — qidiruv natijasi)."""
-    rows = [[InlineKeyboardButton(text=f"{l.short[lang]} — {initials(l.name[lang])}", callback_data=f"L:{l.id}")]
+    rows = [[InlineKeyboardButton(text=f"{l.post[lang]} — {initials(l.name[lang])}", callback_data=f"L:{l.id}")]
             for l in (items or LEADERS)]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
