@@ -26,8 +26,15 @@ async def main():
     dp.include_router(router)
     await bot.set_my_commands([BotCommand(command="start", description="Boshlash / Start / Начать"),
                                BotCommand(command="cancel", description="Bekor qilish / Cancel / Отмена")])
-    await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    try:
+        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    finally:
+        await bot.session.close()
+        await db.c.close()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        print("\nBot to'xtatildi.")
