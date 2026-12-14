@@ -83,11 +83,17 @@ def menu_kb(lang: str) -> ReplyKeyboardMarkup:
                                resize_keyboard=True)
 
 
+def leaders_text(lang: str, head: str, items=None) -> str:
+    """Ro'yxat matni: har bir rahbar — to'liq lavozim va to'liq ism."""
+    lines = [f"{n}. <b>{html.escape(l.post[lang])}</b>\n    {html.escape(l.name[lang])}"
+             for n, l in enumerate(items or LEADERS, 1)]
+    return head + "\n\n" + "\n\n".join(lines)
+
+
 def leaders_kb(lang: str, items=None, page: int = 0) -> InlineKeyboardMarkup:
-    """Barcha rahbarlar bitta ro'yxatda (items berilsa — qidiruv natijasi)."""
-    rows = [[InlineKeyboardButton(text=f"{l.post[lang]} — {initials(l.name[lang])}", callback_data=f"L:{l.id}")]
-            for l in (items or LEADERS)]
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+    """Raqamli tugmalar (matndagi ro'yxatga mos); hammasi bitta ro'yxatda."""
+    btns = [InlineKeyboardButton(text=str(n), callback_data=f"L:{l.id}") for n, l in enumerate(items or LEADERS, 1)]
+    return InlineKeyboardMarkup(inline_keyboard=[btns[i:i + 5] for i in range(0, len(btns), 5)])
 
 
 def lang_kb() -> InlineKeyboardMarkup:
@@ -314,7 +320,7 @@ async def pick(e: Message | CallbackQuery, state: FSMContext):
     u = await db.user(e.from_user.id)
     if u["banned"]:
         return await scr(msg, t(lang, "banned"))
-    await scr(msg, t(lang, "pick"), reply_markup=leaders_kb(lang))
+    await scr(msg, leaders_text(lang, t(lang, "pick")), reply_markup=leaders_kb(lang))
 
 
 @router.callback_query(F.data == "noop")
@@ -329,10 +335,10 @@ async def page_cb(c: CallbackQuery):
     await c.answer()
     if c.message.text:           # ro'yxat xabarining o'zini almashtirish
         try:
-            return await c.message.edit_reply_markup(reply_markup=kb)
+            return await c.message.edit_text(leaders_text(lang, t(lang, "pick")), reply_markup=kb)
         except TelegramBadRequest:
             return
-    await scr(c.message, t(lang, "pick"), reply_markup=kb)   # kartadan qaytilganda
+    await scr(c.message, leaders_text(lang, t(lang, "pick")), reply_markup=kb)   # kartadan qaytilganda
 
 
 @router.callback_query(F.data.startswith("L:"))
@@ -765,7 +771,7 @@ async def fallback(m: Message, state: FSMContext = None):
     if len(q) >= 3:
         found = [l for l in LEADERS if any(q in s.lower() for d in (l.name, l.post, l.short) for s in d.values())]
         if found:
-            return await m.answer(t(lang, "search_res"), reply_markup=leaders_kb(lang, found))
+            return await m.answer(leaders_text(lang, t(lang, "search_res"), found), reply_markup=leaders_kb(lang, found))
     await m.answer(t(lang, "nomatch"), reply_markup=menu_kb(lang))
 
 

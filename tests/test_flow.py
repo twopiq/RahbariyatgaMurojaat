@@ -116,7 +116,7 @@ async def main():
     assert any("yopildi" in (x[1] or "") for x in sent_to(U, n))
     # qidiruv, ruscha til, admin
     n = len(LOG); await say(U, "kamilova")
-    assert any(isinstance(m, SendMessage) and m.reply_markup and "kamilova" not in m.text.lower() for m in LOG[n:])
+    assert any(isinstance(m, SendMessage) and m.reply_markup and "Kamilova" in m.text for m in LOG[n:])
     n = len(LOG); await say(9000, "/leaders"); await say(9000, "/stats")
     print([ (m.text or "")[:60] for m in LOG[n:] if getattr(m, "chat_id", 0) == 9000])
     # rate limit
