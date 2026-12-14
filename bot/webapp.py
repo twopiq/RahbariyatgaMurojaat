@@ -1,5 +1,6 @@
 """Mini App uchun veb-server (aiohttp): statik sahifa + JSON API.
 Autentifikatsiya: Telegram initData (HMAC-SHA256, bot tokeni bilan) — har bir so'rovda tekshiriladi."""
+import asyncio
 import hashlib
 import hmac
 import html
@@ -13,7 +14,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from . import config
+from . import config, realtime
 from .db import db
 from .handlers import deliver_user_msg, lang_of, notify_admins
 from .i18n import T, t
@@ -45,7 +46,7 @@ def check_init_data(init_data: str, token: str, max_age: int = 86400 * 2) -> dic
 async def auth_mw(request: web.Request, handler):
     if not request.path.startswith("/api/"):
         return await handler(request)
-    user = check_init_data(request.headers.get("X-Init-Data", ""), config.BOT_TOKEN)
+    user = check_init_data(request.headers.get("X-Init-Data") or request.query.get("init", ""), config.BOT_TOKEN)
     if not user:
         return web.json_response({"error": "auth"}, status=401)
     request["uid"] = user["id"]
@@ -258,12 +259,39 @@ async def api_close(request):
     if not tk or tk["leader_id"] not in await db.leader_of_chat(uid):
         return err("forbidden", 403)
     await db.run("UPDATE tickets SET closed=1 WHERE id=?", tk["id"])
+    realtime.notify(tk["id"])
     lang = await lang_of(tk["user_id"])
     try:
         await request.app["bot"].send_message(tk["user_id"], t(lang, "ticket_closed_user", id=tk["id"]))
     except (TelegramForbiddenError, TelegramBadRequest):
         pass
     return web.json_response({"ok": True})
+
+
+async def api_stream(request):
+    """Server-Sent Events: murojaatda o'zgarish bo'lsa 'msg' hodisasi yuboriladi (klient yangi xabarlarni so'rab oladi)."""
+    tk = await db.ticket(int(request.match_info["id"]))
+    if not tk or not await can_see(request["uid"], tk):
+        return err("forbidden", 403)
+    resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform",
+                                       "X-Accel-Buffering": "no", "Connection": "keep-alive"})
+    await resp.prepare(request)
+    q = realtime.subscribe(tk["id"])
+    try:
+        await resp.write(b"retry: 2000\n\nevent: hello\ndata: 1\n\n")
+        while True:
+            try:
+                await asyncio.wait_for(q.get(), 15)
+                while not q.empty():
+                    q.get_nowait()
+                await resp.write(b"event: msg\ndata: 1\n\n")
+            except asyncio.TimeoutError:
+                await resp.write(b": ping\n\n")      # ulanish uzilmasligi uchun
+    except (ConnectionResetError, asyncio.CancelledError):
+        pass
+    finally:
+        realtime.unsubscribe(tk["id"], q)
+    return resp
 
 
 async def api_archive(request):
@@ -314,6 +342,7 @@ def make_app(bot: Bot) -> web.Application:
     r.add_get("/api/tickets/{id:\\d+}", api_ticket_get)
     r.add_post("/api/tickets/{id:\\d+}/messages", api_msg_send)
     r.add_post("/api/tickets/{id:\\d+}/close", api_close)
+    r.add_get("/api/tickets/{id:\\d+}/stream", api_stream)
     r.add_get("/api/archive", api_archive)
     return app
 

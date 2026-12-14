@@ -272,7 +272,10 @@ function go(tab) {
   stopPoll(); S.tab = tab; S.stack = [];
   ({leaders: pageLeaders, appeals: pageAppeals, archive: pageArchive, profile: pageProfile})[tab]();
 }
-function stopPoll() { if (S.poll) { clearInterval(S.poll); S.poll = null; } }
+function stopPoll() {
+  if (S.poll) { clearInterval(S.poll); S.poll = null; }
+  if (S.es) { S.es.close(); S.es = null; }
+}
 const fmtTime = s => { const d = new Date(s.replace(" ", "T") + "Z"); return d.toLocaleTimeString("ru-RU", {hour: "2-digit", minute: "2-digit"}); };
 function fmtShort(s) { const d = new Date(s.replace(" ", "T") + "Z"), n = new Date();
   if (d.toDateString() === n.toDateString()) return fmtTime(s);
@@ -331,8 +334,10 @@ function pageAppeals() {
   if (!S.boxSel || !boxes.some(b => b[0] === S.boxSel)) S.boxSel = "mine";
   view.innerHTML = (boxes.length > 1 ? `<div class="tabs2">${boxes.map(([k, l]) => `<button data-b="${k}" class="${S.boxSel === k ? "on" : ""}">${L(l)}</button>`).join("")}</div>` : "") + `<div id="tl">${spin()}</div>`;
   view.querySelectorAll(".tabs2 button").forEach(b => b.onclick = () => { S.boxSel = b.dataset.b; pageAppeals(); });
-  api("/api/tickets?box=" + S.boxSel).then(r => { $("#tl").innerHTML = ticketList(r.tickets, S.boxSel);
-    bindRows(() => pageAppeals()); }).catch(e => $("#tl").innerHTML = errBox(e, pageAppeals));
+  const load = () => api("/api/tickets?box=" + S.boxSel).then(r => { if (!$("#tl")) return; $("#tl").innerHTML = ticketList(r.tickets, S.boxSel);
+    bindRows(() => pageAppeals()); });
+  stopPoll(); S.poll = setInterval(() => load().catch(() => {}), 6000);
+  load().catch(e => $("#tl").innerHTML = errBox(e, pageAppeals));
 }
 function ticketList(ts, box) {
   if (!ts.length) return `<div class="empty">${svg.empty}<div>${L("noAppeals")}</div></div>`;
@@ -381,16 +386,34 @@ async function openTicket(id, backOverride) {
       if (tg && tg.showConfirm) { try { tg.showConfirm(L("closeQ"), ok => ok && run()); } catch (e) { ask(); } } else ask(); };
     const sw = $("#sw"); if (sw) sw.onclick = () => { mine = mine === "user" ? "leader" : "user"; build(); };
   };
+  let busy = false, again = false;
   const tick = async () => {
-    try { const r = await api(`/api/tickets/${id}?after=${last}`);
-      const first = !head; head = r.ticket;
-      if (first) { mine = head.role === "leader" ? "leader" : "user"; }
-      if (r.messages.length) { msgs = msgs.concat(r.messages); last = msgs[msgs.length - 1].id; }
-      if (first) build(); else { if ($("#st")) $("#st").textContent = head.closed ? L("closed") : L("open"); if (r.messages.length) render(); }
+    if (busy) { again = true; return; }       // bir vaqtda bitta so'rov (xabarlar ikkilanmasin)
+    busy = true;
+    try {
+      do {
+        again = false;
+        const r = await api(`/api/tickets/${id}?after=${last}`);
+        const first = !head, wasClosed = head && head.closed; head = r.ticket;
+        if (first) { mine = head.role === "leader" ? "leader" : "user"; }
+        if (r.messages.length) { msgs = msgs.concat(r.messages); last = msgs[msgs.length - 1].id; }
+        if (first || (!wasClosed && head.closed)) build();
+        else if (r.messages.length) render();
+      } while (again);
     } catch (e) { if (!head) { stopPoll(); view.innerHTML = errBox(e, () => openTicket(id, null)); } }
+    busy = false;
   };
   await tick();
-  S.poll = setInterval(tick, 3500);
+  // Real vaqt: server signal yuboradi (SSE). Ulanmasa — tez-tez so'rab turish (zaxira).
+  const setPoll = ms => { if (S.poll) clearInterval(S.poll); S.poll = setInterval(tick, ms); };
+  setPoll(3000);
+  if (window.EventSource && head) {
+    const es = new EventSource(`/api/tickets/${id}/stream?init=${encodeURIComponent(getInit())}`);
+    S.es = es;
+    es.addEventListener("hello", () => { setPoll(20000); tick(); });
+    es.addEventListener("msg", () => tick());
+    es.onerror = () => setPoll(3000);          // uzildi: brauzer o'zi qayta ulanadi, shu orada zaxira rejimi
+  }
 }
 
 /* ---------- Arxiv ---------- */

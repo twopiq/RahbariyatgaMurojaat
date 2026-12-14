@@ -12,6 +12,7 @@ from aiogram.types import (CallbackQuery, FSInputFile, InlineKeyboardButton, Inl
                            KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove, WebAppInfo)
 
 from . import config
+from . import realtime
 from .db import db
 from .i18n import LANGS, T, all_variants, t
 from .leaders import BY_ID, LEADERS
@@ -636,6 +637,7 @@ async def leader_close(c: CallbackQuery, bot: Bot):
     if not tk or tk["leader_id"] not in await db.leader_of_chat(c.from_user.id):
         return
     await db.run("UPDATE tickets SET closed=1 WHERE id=?", tk["id"])
+    realtime.notify(tk["id"])
     try:
         await c.message.edit_reply_markup(reply_markup=leader_kb(tk["id"], closed=True))
     except TelegramBadRequest:

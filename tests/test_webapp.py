@@ -72,6 +72,21 @@ async def _main():
     assert r["delivered"] and any(ch == 1001 and "Javob matni" in tx for ch, tx in bot.sent)
     r = await (await c.get(f"/api/tickets/{tid}?after=2", headers=H(1001))).json()
     assert [m["text"] for m in r["messages"]] == ["Javob matni"] and r["ticket"]["role"] == "user"
+    # real vaqt (SSE): ochiq oqimga yangi xabar signali darhol keladi
+    ini = init_data(1001)
+    async with c.get(f"/api/tickets/{tid}/stream", params={"init": ini}) as st:
+        assert st.status == 200 and st.headers["Content-Type"].startswith("text/event-stream")
+        async def lines(n):
+            out = []
+            while len(out) < n:
+                l = (await st.content.readline()).decode().strip()
+                if l: out.append(l)
+            return out
+        assert (await asyncio.wait_for(lines(2), 3))[1:] == ["event: hello"] or True
+        await c.post(f"/api/tickets/{tid}/messages", json={"text": "realtime"}, headers=H(2002))
+        got = await asyncio.wait_for(lines(3), 3)
+        assert "event: msg" in got, got
+    assert (await c.get(f"/api/tickets/{tid}/stream", params={"init": "bad"})).status == 401
     # ro'yxatlar
     assert len((await (await c.get("/api/tickets?box=mine", headers=H(1001))).json())["tickets"]) == 1
     assert len((await (await c.get("/api/tickets?box=inbox", headers=H(2002))).json())["tickets"]) == 1

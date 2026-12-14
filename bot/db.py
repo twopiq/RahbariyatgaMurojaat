@@ -1,6 +1,7 @@
 import secrets
 import aiosqlite
 from .config import DB_PATH
+from . import realtime
 from .leaders import LEADERS
 
 SCHEMA = """
@@ -85,8 +86,10 @@ class DB:
         return await self.one("SELECT * FROM tickets WHERE id=?", tid)
 
     async def add_msg(self, ticket_id, sender, chat, msg, delivered=0, text=None, ids=None):
-        return await self.run("INSERT INTO messages(ticket_id,sender,src_chat,src_msg,delivered,text,ids) VALUES(?,?,?,?,?,?,?)",
-                              ticket_id, sender, chat, msg, delivered, text, ids)
+        mid = await self.run("INSERT INTO messages(ticket_id,sender,src_chat,src_msg,delivered,text,ids) VALUES(?,?,?,?,?,?,?)",
+                             ticket_id, sender, chat, msg, delivered, text, ids)
+        realtime.notify(ticket_id)      # ochiq Mini App'lar darhol yangilansin
+        return mid
 
     async def map_msg(self, chat_id, message_id, ticket_id):
         await self.run("INSERT OR REPLACE INTO msg_map VALUES(?,?,?)", chat_id, message_id, ticket_id)
