@@ -30,3 +30,19 @@ Rasmlar: `assets/cards/NN.jpg` — saytdagi (ttysi.uz) rasmlar; ism va lavozim r
 
 ## Test
 `python -m tests.test_flow` — Telegram'siz to'liq oqim testi (soxta sessiya).
+
+
+## Mini App (bot ichida oyna)
+
+Bot ichida ochiladigan veb-ilova: rahbarlar ro'yxati, murojaat yozish, rahbar bilan Telegram uslubidagi yozishma,
+"Murojaatlar" (yuborilgan / kelgan), admin va rahbarlar uchun yil → oy → kun arxivi, profil. Dizayn surovnoma.ttysi.uz uslubida.
+Bot va Mini App bitta bazadan foydalanadi: Mini App'dan yozilgan xabar rahbarga Telegramda ham boradi va aksincha
+(Telegramdan kelgan rasm/fayl Mini App'da "📎 Telegramda ko'ring" deb chiqadi).
+
+1. Ochiq **HTTPS** manzil kerak (Telegram boshqasini qabul qilmaydi). `.env` ga yozing: `WEBAPP_URL=https://murojaat.ttysi.uz`, `WEBAPP_PORT=8080`.
+   Server: nginx/Caddy orqali `127.0.0.1:8080` ga proxy qiling. Kompyuterda sinash: `cloudflared tunnel --url http://localhost:8080` — berilgan `https://...trycloudflare.com` ni `WEBAPP_URL` ga qo'ying.
+2. Botni ishga tushiring (`python -m bot.main`): pastki "Murojaat" menyu tugmasi va klaviaturadagi "📱 Ilovani ochish" paydo bo'ladi.
+3. Chat ro'yxatidagi **«Открыть»** tugmasi uchun @BotFather → `/mybots` → bot → *Bot Settings* → *Configure Mini App* → *Enable Mini App* → o'sha `WEBAPP_URL` ni kiriting.
+
+Xavfsizlik: har bir API so'rovi Telegram `initData` (HMAC-SHA256, bot tokeni bilan) orqali tekshiriladi; murojaatni faqat egasi, shu rahbar va adminlar ko'radi.
+Test: `python -m tests.test_webapp`.

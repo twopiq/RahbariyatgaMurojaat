@@ -15,3 +15,9 @@ MAX_TEXT = 3500
 # Sinov rejimi: ro'yxatga "Test" rahbari qo'shiladi va birinchi adminga avtomatik ulanadi (serverda 0 qiling)
 TEST_MODE = os.getenv("TEST_MODE", "0") == "1"
 PAGE_SIZE = 5
+
+# Mini App (bot ichida oyna). WEBAPP_URL — ochiq HTTPS manzil (bo'sh bo'lsa Mini App o'chiq)
+WEBAPP_URL = os.getenv("WEBAPP_URL", "").rstrip("/")
+WEBAPP_HOST = os.getenv("WEBAPP_HOST", "0.0.0.0")
+WEBAPP_PORT = int(os.getenv("WEBAPP_PORT", "8080"))
+WEBAPP_DIR = ROOT / "webapp"

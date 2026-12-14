@@ -9,7 +9,7 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup,
-                           KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove)
+                           KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove, WebAppInfo)
 
 from . import config
 from .db import db
@@ -79,8 +79,10 @@ def initials(full: str) -> str:
 
 def menu_kb(lang: str) -> ReplyKeyboardMarkup:
     b = lambda k: KeyboardButton(text=t(lang, k))
-    return ReplyKeyboardMarkup(keyboard=[[b("m_new")], [b("m_my"), b("m_profile")], [b("m_lang"), b("m_about")]],
-                               resize_keyboard=True)
+    rows = [[b("m_new")], [b("m_my"), b("m_profile")], [b("m_lang"), b("m_about")]]
+    if config.WEBAPP_URL:     # Mini App: bot ichida oyna
+        rows.insert(0, [KeyboardButton(text=t(lang, "m_app"), web_app=WebAppInfo(url=config.WEBAPP_URL))])
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
 def leaders_text(lang: str, head: str, items=None) -> str:
