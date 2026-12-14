@@ -26,7 +26,7 @@ python -m bot.main
 
 ## Kartochkalar
 `assets/cards/*.jpg` tayyor kartalar (YouTube yozuvi `ttysi`, yangilangan inspektor rasmi, yangi xodim kartasi).
-Qayta yasash: `python tools/make_cards.py <manba_rasmlar> <shriftlar> assets/cards` (Anton + Open Sans kerak).
+Rasmlar: `assets/cards/NN.jpg` — saytdagi (ttysi.uz) rasmlar; ism va lavozim rasm ostiga caption sifatida yoziladi.
 
 ## Test
 `python -m tests.test_flow` — Telegram'siz to'liq oqim testi (soxta sessiya).
