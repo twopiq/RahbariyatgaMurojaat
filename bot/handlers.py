@@ -81,7 +81,7 @@ def menu_kb(lang: str) -> ReplyKeyboardMarkup:
     b = lambda k: KeyboardButton(text=t(lang, k))
     rows = [[b("m_new")], [b("m_my"), b("m_profile")], [b("m_lang"), b("m_about")]]
     if config.WEBAPP_URL:     # Mini App: bot ichida oyna
-        rows.insert(0, [KeyboardButton(text=t(lang, "m_app"), web_app=WebAppInfo(url=config.WEBAPP_URL))])
+        rows.insert(0, [b("m_app")])
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
@@ -309,6 +309,19 @@ async def cancel(e: Message | CallbackQuery, state: FSMContext):
 
 
 # ------------------------------------------------------------------ choose leader
+@router.message(F.text.in_(all_variants("m_app")))
+async def open_app(m: Message, state: FSMContext):
+    """Klaviatura tugmasi Mini App'ga initData bermaydi, shuning uchun ilova inline tugma orqali ochiladi."""
+    await state.clear()
+    eat(m)
+    lang = await lang_of(m.from_user.id)
+    if not config.WEBAPP_URL:
+        return await scr(m, t(lang, "app_off"))
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=t(lang, "app_btn"), web_app=WebAppInfo(url=config.WEBAPP_URL))]])
+    await scr(m, t(lang, "app_text"), reply_markup=kb)
+
+
 @router.message(F.text.in_(all_variants("m_new")))
 @router.callback_query(F.data == "pick")
 async def pick(e: Message | CallbackQuery, state: FSMContext):

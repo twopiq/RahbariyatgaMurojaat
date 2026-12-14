@@ -123,6 +123,23 @@ label.l{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 <script>
 let tg = null;
 // Telegram Desktop ba'zi versiyalarida WebApp metodlari xato tashlaydi (postMessage) — ilova baribir ishlashi kerak
+function getInit() {
+  try {
+    if (tg && tg.initData) return tg.initData;
+    const h = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+    if (h.get("tgWebAppData")) return h.get("tgWebAppData");
+    const q = new URLSearchParams(location.search); if (q.get("tgWebAppData")) return q.get("tgWebAppData");
+    const ss = JSON.parse(sessionStorage.getItem("__telegram__initParams") || "{}");
+    if (ss.tgWebAppData) return ss.tgWebAppData;
+  } catch (e) {}
+  return "";
+}
+function initDiag() {
+  try {
+    const w = window.Telegram && Telegram.WebApp;
+    return `tg=${w ? "yes" : "no"} platform=${w ? w.platform : "-"} v=${w ? w.version : "-"} hash=${(location.hash || "").length} user=${w && w.initDataUnsafe && w.initDataUnsafe.user ? "yes" : "no"}`;
+  } catch (e) { return "diag-error"; }
+}
 const safe = f => { try { return f(); } catch (e) { console.warn("tg", e); } };
 function initTg() {
   tg = window.Telegram && Telegram.WebApp;
@@ -200,7 +217,7 @@ async function api(path, opts = {}) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), opts.timeout || API_TIMEOUT);
   try {
     const r = await fetch(path, {method: opts.body ? "POST" : "GET", signal: ac.signal,
-      headers: {"Content-Type":"application/json","X-Init-Data": tg ? tg.initData : ""},
+      headers: {"Content-Type":"application/json","X-Init-Data": getInit()},
       body: opts.body ? JSON.stringify(opts.body) : undefined});
     let j = {}; try { j = await r.json(); } catch (e) {}
     if (!r.ok) { const e = new Error(j.error || ("http " + r.status)); e.code = j.error || "http"; e.status = r.status; e.api = true; throw e; }
@@ -448,7 +465,7 @@ window.addEventListener("error", e => { if (!booted && e.filename && e.filename.
 (function waitTg(t0) {
   if (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== undefined) {
     initTg();
-    return tg.initData ? startBoot() : (view.innerHTML = errBox({code: "auth"}, null));
+    return getInit() ? startBoot() : (view.innerHTML = errBox({code: "auth", message: initDiag()}, () => location.reload()));
   }
   if (Date.now() - t0 > 10000) return (view.innerHTML = errBox({code: "timeout", message: "telegram-web-app.js"}, () => location.reload()));
   const t = $("#lt"); if (t && Date.now() - t0 > 5000) t.textContent = L("slow");
