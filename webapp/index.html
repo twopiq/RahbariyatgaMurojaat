@@ -122,12 +122,14 @@ label.l{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 </div>
 <script>
 let tg = null;
+// Telegram Desktop ba'zi versiyalarida WebApp metodlari xato tashlaydi (postMessage) — ilova baribir ishlashi kerak
+const safe = f => { try { return f(); } catch (e) { console.warn("tg", e); } };
 function initTg() {
   tg = window.Telegram && Telegram.WebApp;
   if (!tg) return;
-  tg.ready(); tg.expand();
-  try { tg.setHeaderColor('#F4F3EF'); tg.setBackgroundColor('#F4F3EF'); } catch (e) {}
-  tg.BackButton.onClick(() => back());
+  safe(() => tg.ready()); safe(() => tg.expand());
+  safe(() => tg.setHeaderColor('#F4F3EF')); safe(() => tg.setBackgroundColor('#F4F3EF'));
+  safe(() => tg.BackButton.onClick(() => back()));
 }
 
 /* ---------- i18n ---------- */
@@ -211,7 +213,7 @@ async function api(path, opts = {}) {
 function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2400); }
 const ERR = {timeout:"eTimeout",offline:"eNet2",name:"eName",phone:"ePhone",status:"eStatus",empty:"eEmpty",too_long:"eLong",ratelimit:"eRate",auth:"eAuth"};
 const errText = e => L(ERR[e.code] || "eNet");
-const haptic = t => { try { tg.HapticFeedback.notificationOccurred(t); } catch (e) {} };
+const haptic = t => safe(() => tg.HapticFeedback.notificationOccurred(t));
 function errBox(e, retry) {
   const d = esc((e.code || "") + (e.status ? " " + e.status : "") + (e.message && e.message !== e.code ? " · " + e.message : ""));
   const id = "rt" + Math.random().toString(36).slice(2, 7);
@@ -245,7 +247,7 @@ function chrome(opts) {  // opts: {tabs, back, chat}
   $("#tabs").style.display = opts.tabs ? "flex" : "none";
   $("#top").style.display = opts.chat ? "none" : "flex";
   view.className = opts.chat ? "chat" : "";
-  if (tg) { if (S.stack.length) tg.BackButton.show(); else tg.BackButton.hide(); }
+  if (tg) safe(() => { if (S.stack.length) tg.BackButton.show(); else tg.BackButton.hide(); });
 }
 function back() { stopPoll(); const prev = S.stack.pop(); if (prev) prev(); else go(S.tab); }
 function push(fn) { S.stack.push(fn); }
@@ -358,7 +360,8 @@ async function openTicket(id, backOverride) {
         catch (e) { toast(errText(e)); haptic("error"); } sd.disabled = !mt.value.trim(); mt.focus(); };
     }
     const cl = $("#cl"); if (cl) cl.onclick = () => { const run = async () => { await api(`/api/tickets/${id}/close`, {body: {}}); haptic("success"); head.closed = true; head.can_write = false; build(); };
-      tg && tg.showConfirm ? tg.showConfirm(L("closeQ"), ok => ok && run()) : confirm(L("closeQ")) && run(); };
+      const ask = () => confirm(L("closeQ")) && run();
+      if (tg && tg.showConfirm) { try { tg.showConfirm(L("closeQ"), ok => ok && run()); } catch (e) { ask(); } } else ask(); };
     const sw = $("#sw"); if (sw) sw.onclick = () => { mine = mine === "user" ? "leader" : "user"; build(); };
   };
   const tick = async () => {
@@ -439,8 +442,8 @@ function startBoot() {
   boot().then(() => { booted = true; }).catch(e => { view.innerHTML = errBox(e, startBoot); chrome({tabs: false}); })
     .finally(() => clearTimeout(slow));
 }
-window.addEventListener("unhandledrejection", e => { if (!booted) view.innerHTML = errBox(e.reason || {code: "js"}, startBoot); });
-window.addEventListener("error", e => { if (!booted) view.innerHTML = errBox({code: "js", message: e.message}, startBoot); });
+// faqat o'zimizning skript xatolari ko'rsatiladi; Telegram skriptining ichki xatolari e'tiborga olinmaydi (ilova ishlashda davom etadi)
+window.addEventListener("error", e => { if (!booted && e.filename && e.filename.split("#")[0] === location.href.split("#")[0]) view.innerHTML = errBox({code: "js", message: e.message}, startBoot); });
 // telegram-web-app.js sekin yuklansa ham sahifa qotib qolmasin: 10 soniyagacha kutamiz
 (function waitTg(t0) {
   if (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData !== undefined) {
