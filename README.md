@@ -40,7 +40,7 @@ Bot va Mini App bitta bazadan foydalanadi: Mini App'dan yozilgan xabar rahbarga 
 (Telegramdan kelgan rasm/fayl Mini App'da "📎 Telegramda ko'ring" deb chiqadi).
 
 1. Ochiq **HTTPS** manzil kerak (Telegram boshqasini qabul qilmaydi). `.env` ga yozing: `WEBAPP_URL=https://murojaat.ttysi.uz`, `WEBAPP_PORT=8080`.
-   Server: nginx/Caddy orqali `127.0.0.1:8080` ga proxy qiling. Kompyuterda sinash: `cloudflared tunnel --url http://localhost:8080` — berilgan `https://...trycloudflare.com` ni `WEBAPP_URL` ga qo'ying.
+   Server: nginx/Caddy orqali `127.0.0.1:8080` ga proxy qiling. Kompyuterda sinash: `cloudflared tunnel --url http://127.0.0.1:8080` — berilgan `https://...trycloudflare.com` ni `WEBAPP_URL` ga qo'ying.
 2. Botni ishga tushiring (`python -m bot.main`): pastki "Murojaat" menyu tugmasi va klaviaturadagi "📱 Ilovani ochish" paydo bo'ladi (u inline «Ochish» tugmasi chiqaradi: klaviatura tugmasi Mini App'ga initData bermaydi).
 3. Chat ro'yxatidagi **«Открыть»** tugmasi uchun @BotFather → `/mybots` → bot → *Bot Settings* → *Configure Mini App* → *Enable Mini App* → o'sha `WEBAPP_URL` ni kiriting.
 
