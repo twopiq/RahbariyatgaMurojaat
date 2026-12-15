@@ -22,3 +22,6 @@ WEBAPP_URL = os.getenv("WEBAPP_URL", "").rstrip("/")
 WEBAPP_HOST = os.getenv("WEBAPP_HOST", "0.0.0.0")
 WEBAPP_PORT = int(os.getenv("WEBAPP_PORT", "8080"))
 WEBAPP_DIR = ROOT / "webapp"
+
+# UI boshqa domenda turib API'ga to'g'ridan-to'g'ri murojaat qilsa: ruxsat berilgan manzillar (vergul bilan), masalan https://surovnoma.ttysi.uz
+WEBAPP_CORS_ORIGINS = {x.strip().rstrip("/") for x in os.getenv("WEBAPP_CORS_ORIGINS", "").split(",") if x.strip()}

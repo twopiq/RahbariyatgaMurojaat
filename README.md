@@ -53,3 +53,27 @@ Test: `python -m tests.test_webapp`.
 - **Mini App:** Rahbarlar → rahbarni tanlang → «✏️ Ma'lumotni tahrirlash».
 - **Bot:** `/setname rektor uz Familiya Ism Sharif`, `/setpost rektor en The Rector`, rasm — rasmni yuborib izohiga `/setphoto rektor` yozing. Id'lar: `/leaders`; yordam: `/editleader`.
 - Yuklangan rasmlar `data/photos/` da saqlanadi (serverda bu papkani zaxiralang).
+
+## Mini App'ni surovnoma.ttysi.uz/tg/murojaat/ manzilida ochish (bot alohida serverda)
+
+Bot va surovnoma alohida serverlarda qoladi; foydalanuvchi faqat `https://surovnoma.ttysi.uz/tg/murojaat/` ni ko'radi.
+**Eng oson yo'l — surovnoma serveridagi nginx shu yo'lni bot serveriga yo'naltiradi (reverse proxy):**
+
+```nginx
+location = /tg/murojaat { return 301 /tg/murojaat/; }
+location /tg/murojaat/ {
+    proxy_pass http://BOT_SERVER_IP:8080/;      # oxiridagi "/" muhim: /tg/murojaat/ prefiksini olib tashlaydi
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;                        # real vaqt chat (SSE) uchun shart
+    proxy_read_timeout 1h;
+}
+```
+
+1. Bot serveri `.env`: `WEBAPP_URL=https://surovnoma.ttysi.uz/tg/murojaat/`. 8080-port faqat surovnoma serveri IP'sidan ochiq bo'lsin (firewall); bir serverda bo'lsa `WEBAPP_HOST=127.0.0.1`.
+2. @BotFather → bot → Bot Settings → Configure Mini App → shu `https://surovnoma.ttysi.uz/tg/murojaat/` manzil.
+3. Sahifa (UI) botning o'zidan beriladi, shuning uchun UI yangilansa, surovnomada hech narsa o'zgartirish shart emas.
+
+**Muqobil (UI fayli surovnomaning o'zida turadi):** `webapp/index.html` ni `/tg/murojaat/index.html` sifatida qo'ying va uning `<head>` iga
+`<script>window.API_ORIGIN="https://BOT-API-DOMEN"</script>` qo'shing; bot `.env` ga `WEBAPP_CORS_ORIGINS=https://surovnoma.ttysi.uz` yozing. Bu holda botning API'si alohida HTTPS domen talab qiladi.

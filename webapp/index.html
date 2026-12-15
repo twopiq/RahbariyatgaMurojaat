@@ -121,6 +121,12 @@ label.l{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
   <nav class="tabs" id="tabs"></nav>
 </div>
 <script>
+/* Manzillar:
+   - bot serveri o'zi beradigan holat: "/" -> BASE = ""
+   - surovnoma.ttysi.uz/tg/murojaat/ ostida (reverse proxy): BASE = "/tg/murojaat"
+   - statik fayl boshqa domenda, API alohida serverda: sahifadan oldin  window.API_ORIGIN = "https://api.example.uz"  qo'ying */
+const BASE = location.pathname.replace(/\/[^\/]*\.html?$/, "").replace(/\/+$/, "");
+const u = p => !p || /^(https?:|data:|blob:)/.test(p) ? p : ((window.API_ORIGIN || "").replace(/\/$/, "") || BASE) + p;
 let tg = null;
 // Telegram Desktop ba'zi versiyalarida WebApp metodlari xato tashlaydi (postMessage) — ilova baribir ishlashi kerak
 function getInit() {
@@ -217,7 +223,7 @@ async function api(path, opts = {}) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), opts.timeout || API_TIMEOUT);
   try {
     const raw = opts.rawBody;
-    const r = await fetch(path, {method: opts.method || ((opts.body || raw) ? "POST" : "GET"), signal: ac.signal,
+    const r = await fetch(u(path), {method: opts.method || ((opts.body || raw) ? "POST" : "GET"), signal: ac.signal,
       headers: {"Content-Type": raw ? (raw.type || "application/octet-stream") : "application/json", "X-Init-Data": getInit()},
       body: raw ? raw : (opts.body ? JSON.stringify(opts.body) : undefined)});
     let j = {}; try { j = await r.json(); } catch (e) {}
@@ -315,7 +321,7 @@ async function leaderEdit(id) {
   chrome({tabs: false}); setHeader(L("editT"), ""); view.innerHTML = spin();
   let d; try { d = await api("/api/admin/leaders/" + id); } catch (e) { view.innerHTML = errBox(e, () => leaderEdit(id)); return; }
   const f = (k, lbl, obj) => `<label class="l">${lbl} (${k.toUpperCase()})</label><input class="field" data-g="${obj}" data-l="${k}" value="${esc(d[obj][k])}" maxlength="200">`;
-  view.innerHTML = `<img class="big" id="pv" src="${d.photo}" alt="" style="max-height:260px">
+  view.innerHTML = `<img class="big" id="pv" src="${u(d.photo)}" alt="" style="max-height:260px">
     <label class="l">${L("photoLbl")}</label><input type="file" id="ph" accept="image/jpeg,image/png,image/webp" style="display:none">
     <button class="btn sec" id="pick">${L("choosePhoto")}</button><div class="note">${L("photoNote")}</div>
     ${["uz","ru","en"].map(k => f(k, L("nameLbl"), "name")).join("")}${["uz","ru","en"].map(k => f(k, L("postLbl"), "post")).join("")}
@@ -388,7 +394,7 @@ async function openTicket(id, backOverride) {
   };
   const build = () => {
     const a = head.appellant;
-    view.innerHTML = `<div class="chead"><img class="ava" src="${head.leader_photo || ""}" alt=""><div class="m">
+    view.innerHTML = `<div class="chead"><img class="ava" src="${u(head.leader_photo) || ""}" alt=""><div class="m">
       <b>${esc(head.role === "user" || head.also_leader && mine === "user" ? head.leader : (a ? a.name : head.leader))}</b>
       <small>#${head.id} · <span id="st">${head.closed ? L("closed") : L("open")}</span></small></div>
       ${mine === "leader" && !head.closed ? `<button class="x" id="cl">${L("closeT")}</button>` : ""}</div>
@@ -432,7 +438,7 @@ async function openTicket(id, backOverride) {
   const setPoll = ms => { if (S.poll) clearInterval(S.poll); S.poll = setInterval(tick, ms); };
   setPoll(3000);
   if (window.EventSource && head) {
-    const es = new EventSource(`/api/tickets/${id}/stream?init=${encodeURIComponent(getInit())}`);
+    const es = new EventSource(u(`/api/tickets/${id}/stream?init=${encodeURIComponent(getInit())}`));
     S.es = es;
     es.addEventListener("hello", () => { setPoll(20000); tick(); });
     es.addEventListener("msg", () => tick());
@@ -489,7 +495,7 @@ function profileForm(after, needed) {
 /* ---------- boshlash ---------- */
 async function boot(keepView) {
   const r = await api("/api/bootstrap");
-  S.me = r.me; S.roles = r.roles; S.statuses = r.statuses; S.leaders = r.leaders;
+  S.me = r.me; S.roles = r.roles; S.statuses = r.statuses; S.leaders = r.leaders.map(l => ({...l, photo: u(l.photo)}));
   document.documentElement.lang = r.me.lang;
   if (!keepView) {
     if (r.me.banned) { chrome({tabs: false}); view.innerHTML = `<div class="empty">${L("banned")}</div>`; return; }

@@ -42,9 +42,35 @@ def check_init_data(init_data: str, token: str, max_age: int = 86400 * 2) -> dic
         return None
 
 
+def cors_headers(request: web.Request) -> dict:
+    origin = request.headers.get("Origin", "").rstrip("/")
+    if origin not in config.WEBAPP_CORS_ORIGINS:
+        return {}
+    return {"Access-Control-Allow-Origin": origin, "Vary": "Origin",
+            "Access-Control-Allow-Headers": "Content-Type, X-Init-Data",
+            "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Max-Age": "86400"}
+
+
+@web.middleware
+async def cors_mw(request: web.Request, handler):
+    ok = bool(cors_headers(request))
+    if ok and request.method == "OPTIONS":
+        resp = web.Response(status=204)
+    else:
+        try:
+            resp = await handler(request)
+        except web.HTTPException as e:
+            resp = e
+    if ok and not resp.prepared:
+        resp.headers.update(cors_headers(request))
+    if isinstance(resp, web.HTTPException):
+        raise resp
+    return resp
+
+
 @web.middleware
 async def auth_mw(request: web.Request, handler):
-    if not request.path.startswith("/api/"):
+    if request.method == "OPTIONS" or "/api/" not in request.path:
         return await handler(request)
     user = check_init_data(request.headers.get("X-Init-Data") or request.query.get("init", ""), config.BOT_TOKEN)
     if not user:
@@ -274,7 +300,7 @@ async def api_stream(request):
     if not tk or not await can_see(request["uid"], tk):
         return err("forbidden", 403)
     resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform",
-                                       "X-Accel-Buffering": "no", "Connection": "keep-alive"})
+                                       "X-Accel-Buffering": "no", "Connection": "keep-alive", **cors_headers(request)})
     await resp.prepare(request)
     q = realtime.subscribe(tk["id"])
     try:
@@ -368,7 +394,7 @@ async def index(request):
 
 
 def make_app(bot: Bot) -> web.Application:
-    app = web.Application(middlewares=[auth_mw], client_max_size=leader_admin.MAX_PHOTO + 1024)
+    app = web.Application(middlewares=[cors_mw, auth_mw], client_max_size=leader_admin.MAX_PHOTO + 1024)
     app["bot"] = bot
     r = app.router
     r.add_get("/", index)
