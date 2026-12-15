@@ -16,7 +16,9 @@ from aiogram.types import (CallbackQuery, Chat, Message, MessageId, PhotoSize, U
 
 from bot import config
 from bot.db import db
+from bot import handlers as H
 from bot.handlers import admin, router
+H.ALBUM_IDLE = 0.4
 
 LOG = []
 _mid = [100]
@@ -114,7 +116,11 @@ async def main():
     assert any("yopildi" in (x[1] or "") for x in sent_to(U, n))
     # qidiruv, ruscha til, admin
     n = len(LOG); await say(U, "kamilova")
-    assert any(isinstance(m, SendMessage) and m.reply_markup and "kamilova" not in m.text.lower() for m in LOG[n:])
+    assert any(isinstance(m, SendMessage) and m.reply_markup and "Kamilova" in m.text for m in LOG[n:])
+    n = len(LOG); await say(9000, "/setname rektor uz Teshabayev Tulkin Zakirovich"); await say(9000, "/setpost rektor en The Rector")
+    from bot.leaders import BY_ID
+    assert BY_ID["rektor"].name["uz"] == "Teshabayev Tulkin Zakirovich" and BY_ID["rektor"].post["en"] == "The Rector"
+    n = len(LOG); await say(U, "/setname rektor uz Hacker"); assert BY_ID["rektor"].name["uz"] != "Hacker"
     n = len(LOG); await say(9000, "/leaders"); await say(9000, "/stats")
     print([ (m.text or "")[:60] for m in LOG[n:] if getattr(m, "chat_id", 0) == 9000])
     # rate limit
@@ -132,12 +138,15 @@ async def main():
     async def photo():
         _uid[0] += 1
         await dp.feed_update(bot, Update(update_id=_uid[0], message=msg(V, "albom", photo=True, group="G1")))
-    await asyncio.gather(photo(), photo())
+    async def late():
+        await asyncio.sleep(0.3); await photo()
+    await asyncio.gather(photo(), photo(), late())
     conf = [m for m in LOG[n:] if isinstance(m, SendMessage) and m.chat_id == V and "Murojaatni tekshiring" in m.text]
     assert len(conf) == 1, f"albom uchun {len(conf)} ta tasdiqlash oynasi"
     n = len(LOG); await tap(V, "go")
     assert any(isinstance(m, CopyMessages) for m in LOG[n:]), "albom rahbarga nusxalanmadi"
     assert len(await db.all("SELECT id FROM tickets")) == k + 1
+    assert len((await db.one("SELECT ids FROM messages ORDER BY id DESC LIMIT 1"))["ids"].split(",")) == 3, "3 ta rasm bo'lishi kerak"
     # arxiv: yil -> oy -> kun -> murojaat
     n = len(LOG); await say(9000, "/murojaatlar")
     kb = [m for m in LOG[n:] if isinstance(m, SendMessage) and m.chat_id == 9000][-1].reply_markup.inline_keyboard

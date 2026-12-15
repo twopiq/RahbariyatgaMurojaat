@@ -9,12 +9,13 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup,
-                           KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove)
+                           KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove, WebAppInfo)
 
 from . import config
+from . import leader_admin, realtime
 from .db import db
 from .i18n import LANGS, T, all_variants, t
-from .leaders import BY_ID, LEADERS
+from .leaders import BY_ID, LEADERS, card_path
 
 log = logging.getLogger(__name__)
 router = Router()
@@ -25,21 +26,28 @@ CONTENT = (F.text | F.photo | F.document | F.video | F.voice | F.audio | F.video
 _card_cache: dict[str, str] = {}
 
 
-_ALBUMS: dict[tuple, list[int]] = {}
+_ALBUMS: dict[tuple, dict] = {}
+ALBUM_IDLE = 2.5     # shuncha soniya yangi rasm kelmasa, albom tugagan hisoblanadi
+ALBUM_MAX = 25       # eng ko'pi bilan kutish (soniya)
 
 
 async def album_ids(m: Message):
-    """Albom (bir nechta rasm) bitta murojaat bo'lishi uchun: birinchi xabar ~1 soniya kutib hammasini yig'adi.
+    """Albom (bir nechta rasm) bitta murojaat bo'lishi uchun: birinchi xabar yangi rasmlar kelishi to'xtaguncha kutadi.
     Albom a'zolari (ikkinchi, uchinchi...) uchun None qaytadi — ularni e'tiborsiz qoldirish kerak."""
     if not m.media_group_id:
         return [m.message_id]
     key = (m.chat.id, m.media_group_id)
+    now = asyncio.get_event_loop().time
     if key in _ALBUMS:
-        _ALBUMS[key].append(m.message_id)
+        _ALBUMS[key]["ids"].append(m.message_id)
+        _ALBUMS[key]["last"] = now()
         return None
-    _ALBUMS[key] = [m.message_id]
-    await asyncio.sleep(1.2)
-    return sorted(_ALBUMS.pop(key))
+    st = _ALBUMS[key] = {"ids": [m.message_id], "last": now()}
+    start = now()
+    while now() - st["last"] < ALBUM_IDLE and now() - start < ALBUM_MAX:
+        await asyncio.sleep(0.3)
+    _ALBUMS.pop(key, None)
+    return sorted(st["ids"])
 
 
 def ids_str(ids: list[int]) -> str | None:
@@ -72,26 +80,23 @@ def initials(full: str) -> str:
 
 def menu_kb(lang: str) -> ReplyKeyboardMarkup:
     b = lambda k: KeyboardButton(text=t(lang, k))
-    return ReplyKeyboardMarkup(keyboard=[[b("m_new")], [b("m_my"), b("m_profile")], [b("m_lang"), b("m_about")]],
-                               resize_keyboard=True)
+    rows = [[b("m_new")], [b("m_my"), b("m_profile")], [b("m_lang"), b("m_about")]]
+    if config.WEBAPP_URL:     # Mini App: bot ichida oyna
+        rows.insert(0, [b("m_app")])
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
+
+
+def leaders_text(lang: str, head: str, items=None) -> str:
+    """Ro'yxat matni: har bir rahbar — to'liq lavozim va to'liq ism."""
+    lines = [f"{n}. <b>{html.escape(l.post[lang])}</b>\n    {html.escape(l.name[lang])}"
+             for n, l in enumerate(items or LEADERS, 1)]
+    return head + "\n\n" + "\n\n".join(lines)
 
 
 def leaders_kb(lang: str, items=None, page: int = 0) -> InlineKeyboardMarkup:
-    """Ro'yxat 5 tadan sahifalanadi (items berilsa — qidiruv natijasi, sahifasiz)."""
-    paged = items is None
-    items = items or LEADERS
-    size = config.PAGE_SIZE
-    pages = max(1, -(-len(items) // size))
-    page = min(max(page, 0), pages - 1)
-    chunk = items[page * size:(page + 1) * size] if paged else items
-    rows = [[InlineKeyboardButton(text=f"{l.short[lang]} — {initials(l.name[lang])}", callback_data=f"L:{l.id}:{page}")]
-            for l in chunk]
-    if paged and pages > 1:
-        rows.append([
-            InlineKeyboardButton(text="◀️" if page > 0 else " ", callback_data=f"P:{page - 1}" if page > 0 else "noop"),
-            InlineKeyboardButton(text=f"{page + 1}/{pages}", callback_data="noop"),
-            InlineKeyboardButton(text="▶️" if page < pages - 1 else " ", callback_data=f"P:{page + 1}" if page < pages - 1 else "noop")])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+    """Raqamli tugmalar (matndagi ro'yxatga mos); hammasi bitta ro'yxatda."""
+    btns = [InlineKeyboardButton(text=str(n), callback_data=f"L:{l.id}") for n, l in enumerate(items or LEADERS, 1)]
+    return InlineKeyboardMarkup(inline_keyboard=[btns[i:i + 5] for i in range(0, len(btns), 5)])
 
 
 def lang_kb() -> InlineKeyboardMarkup:
@@ -104,7 +109,7 @@ def cancel_kb(lang: str) -> InlineKeyboardMarkup:
 
 async def send_card(bot: Bot, chat_id: int, leader, lang: str, kb):
     caption = f"<b>{html.escape(leader.name[lang])}</b>\n{html.escape(leader.post[lang])}"
-    photo = _card_cache.get(leader.card) or FSInputFile(config.CARDS_DIR / leader.card)
+    photo = _card_cache.get(leader.card) or FSInputFile(card_path(leader.card))
     await wipe(bot, chat_id)
     m = await bot.send_photo(chat_id, photo, caption=caption, reply_markup=kb)
     track(chat_id, m.message_id)
@@ -305,6 +310,19 @@ async def cancel(e: Message | CallbackQuery, state: FSMContext):
 
 
 # ------------------------------------------------------------------ choose leader
+@router.message(F.text.in_(all_variants("m_app")))
+async def open_app(m: Message, state: FSMContext):
+    """Klaviatura tugmasi Mini App'ga initData bermaydi, shuning uchun ilova inline tugma orqali ochiladi."""
+    await state.clear()
+    eat(m)
+    lang = await lang_of(m.from_user.id)
+    if not config.WEBAPP_URL:
+        return await scr(m, t(lang, "app_off"))
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=t(lang, "app_btn"), web_app=WebAppInfo(url=config.WEBAPP_URL))]])
+    await scr(m, t(lang, "app_text"), reply_markup=kb)
+
+
 @router.message(F.text.in_(all_variants("m_new")))
 @router.callback_query(F.data == "pick")
 async def pick(e: Message | CallbackQuery, state: FSMContext):
@@ -318,7 +336,7 @@ async def pick(e: Message | CallbackQuery, state: FSMContext):
     u = await db.user(e.from_user.id)
     if u["banned"]:
         return await scr(msg, t(lang, "banned"))
-    await scr(msg, t(lang, "pick"), reply_markup=leaders_kb(lang))
+    await scr(msg, leaders_text(lang, t(lang, "pick")), reply_markup=leaders_kb(lang))
 
 
 @router.callback_query(F.data == "noop")
@@ -333,10 +351,10 @@ async def page_cb(c: CallbackQuery):
     await c.answer()
     if c.message.text:           # ro'yxat xabarining o'zini almashtirish
         try:
-            return await c.message.edit_reply_markup(reply_markup=kb)
+            return await c.message.edit_text(leaders_text(lang, t(lang, "pick")), reply_markup=kb)
         except TelegramBadRequest:
             return
-    await scr(c.message, t(lang, "pick"), reply_markup=kb)   # kartadan qaytilganda
+    await scr(c.message, leaders_text(lang, t(lang, "pick")), reply_markup=kb)   # kartadan qaytilganda
 
 
 @router.callback_query(F.data.startswith("L:"))
@@ -349,7 +367,7 @@ async def leader_card(c: CallbackQuery, bot: Bot):
         return await c.answer()
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=t(lang, "write"), callback_data=f"W:{ld.id}")],
-        [InlineKeyboardButton(text=t(lang, "back"), callback_data=f"P:{page}")]])
+        [InlineKeyboardButton(text=t(lang, "back"), callback_data="P:0")]])
     await c.answer()
     await send_card(bot, c.message.chat.id, ld, lang, kb)
 
@@ -439,7 +457,7 @@ async def f_text(m: Message, state: FSMContext):
     d = await state.get_data()
     u = await db.user(m.from_user.id)
     ld = BY_ID[d["leader"]]
-    await state.update_data(src_chat=m.chat.id, src_msg=ids[0], src_ids=ids, src_text=m.text)
+    await state.update_data(src_chat=m.chat.id, src_msg=ids[0], src_ids=ids, src_gid=m.media_group_id, src_text=m.text)
     await state.set_state(Form.confirm)
     kw = dict(to=html.escape(f"{ld.short[lang]} — {ld.name[lang]}"), name=html.escape(u["full_name"]),
               status=t(lang, "status")[u["status"]], phone=html.escape(u["phone"]))
@@ -449,6 +467,14 @@ async def f_text(m: Message, state: FSMContext):
         [InlineKeyboardButton(text=t(lang, "edit_text"), callback_data="rewrite")],
         [InlineKeyboardButton(text=t(lang, "cancel"), callback_data="cancel")]])
     await scr(m, body, reply_markup=kb)
+
+
+@router.message(Form.confirm, CONTENT)
+async def late_album_photo(m: Message, state: FSMContext):
+    """Albomning kech kelgan rasmi (tasdiqlash oynasi chiqqandan keyin) — murojaatga qo'shiladi."""
+    d = await state.get_data()
+    if m.media_group_id and m.media_group_id == d.get("src_gid"):
+        await state.update_data(src_ids=sorted(set(d["src_ids"]) | {m.message_id}))
 
 
 @router.callback_query(Form.confirm, F.data == "rewrite")
@@ -611,6 +637,7 @@ async def leader_close(c: CallbackQuery, bot: Bot):
     if not tk or tk["leader_id"] not in await db.leader_of_chat(c.from_user.id):
         return
     await db.run("UPDATE tickets SET closed=1 WHERE id=?", tk["id"])
+    realtime.notify(tk["id"])
     try:
         await c.message.edit_reply_markup(reply_markup=leader_kb(tk["id"], closed=True))
     except TelegramBadRequest:
@@ -761,7 +788,7 @@ async def fallback(m: Message, state: FSMContext = None):
     if len(q) >= 3:
         found = [l for l in LEADERS if any(q in s.lower() for d in (l.name, l.post, l.short) for s in d.values())]
         if found:
-            return await m.answer(t(lang, "search_res"), reply_markup=leaders_kb(lang, found))
+            return await m.answer(leaders_text(lang, t(lang, "search_res"), found), reply_markup=leaders_kb(lang, found))
     await m.answer(t(lang, "nomatch"), reply_markup=menu_kb(lang))
 
 
@@ -782,6 +809,55 @@ async def a_leaders(m: Message, bot: Bot):
     text = "\n".join(lines)
     for i in range(0, len(text), 3800):
         await m.answer(text[i:i + 3800], disable_web_page_preview=True)
+
+
+HELP_EDIT = ("✏️ <b>Rahbar ma'lumotlarini o'zgartirish</b>\n"
+             "<code>/setname rektor uz Familiya Ism Sharif</code>\n"
+             "<code>/setpost rektor uz Lavozim matni</code>\n"
+             "Tillar: uz / ru / en. Rasm: rasmni yuboring, izohiga <code>/setphoto rektor</code> yozing.\n"
+             "Rahbar id'lari: /leaders")
+
+
+async def _edit_texts(m: Message, command: CommandObject, key: str):
+    a = (command.args or "").split(maxsplit=2)
+    if len(a) < 3 or a[0] not in BY_ID or a[1] not in ("uz", "ru", "en"):
+        return await m.answer(HELP_EDIT)
+    try:
+        await leader_admin.update_texts(a[0], **{key: {a[1]: a[2]}})
+    except leader_admin.EditError:
+        return await m.answer("⚠️ Matn 2–200 belgi bo'lishi kerak (yoki id noto'g'ri).")
+    l = BY_ID[a[0]]
+    await m.answer(f"✅ {html.escape(l.name['uz'])} — {html.escape(l.post['uz'])}")
+
+
+@admin.message(Command("setname"))
+async def a_setname(m: Message, command: CommandObject):
+    await _edit_texts(m, command, "name")
+
+
+@admin.message(Command("setpost"))
+async def a_setpost(m: Message, command: CommandObject):
+    await _edit_texts(m, command, "post")
+
+
+@admin.message(Command("editleader"))
+async def a_editleader(m: Message):
+    await m.answer(HELP_EDIT)
+
+
+@admin.message(F.photo, F.caption.startswith("/setphoto"))
+async def a_setphoto(m: Message, bot: Bot):
+    parts = m.caption.split()
+    if len(parts) < 2 or parts[1] not in BY_ID:
+        return await m.answer(HELP_EDIT)
+    import io
+    buf = io.BytesIO()
+    await bot.download(m.photo[-1], destination=buf)
+    try:
+        await leader_admin.set_photo(parts[1], buf.getvalue())
+    except leader_admin.EditError as e:
+        return await m.answer(f"⚠️ Rasm qabul qilinmadi ({e}).")
+    await m.answer("✅ Rasm yangilandi.")
 
 
 @admin.message(Command("bind"))
