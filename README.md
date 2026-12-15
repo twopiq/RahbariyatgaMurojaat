@@ -77,3 +77,8 @@ location /tg/murojaat/ {
 
 **Muqobil (UI fayli surovnomaning o'zida turadi):** `webapp/index.html` ni `/tg/murojaat/index.html` sifatida qo'ying va uning `<head>` iga
 `<script>window.API_ORIGIN="https://BOT-API-DOMEN"</script>` qo'shing; bot `.env` ga `WEBAPP_CORS_ORIGINS=https://surovnoma.ttysi.uz` yozing. Bu holda botning API'si alohida HTTPS domen talab qiladi.
+
+## nginx'siz ishga tushirish
+
+Bot o'zi HTTPS bera oladi: `.env` ga `WEBAPP_SSL_CERT=/yo'l/fullchain.pem`, `WEBAPP_SSL_KEY=/yo'l/privkey.pem`, `WEBAPP_PORT=443` (yoki 8443), `WEBAPP_HOST=0.0.0.0` va `WEBAPP_URL=https://BOT-DOMEN` yozing.
+Sertifikat: `certbot certonly --standalone -d BOT-DOMEN` (80-port vaqtincha bo'sh bo'lsin). Boshqa web-server bo'lsa (Apache/Caddy) ularning proxy sozlamasi ham ishlaydi.

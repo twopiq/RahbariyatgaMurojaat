@@ -419,10 +419,15 @@ async def start_web(bot: Bot) -> web.AppRunner:
     runner = web.AppRunner(make_app(bot))
     await runner.setup()
     try:
-        await web.TCPSite(runner, config.WEBAPP_HOST, config.WEBAPP_PORT).start()
-    except OSError as e:
+        ctx = None
+        if config.WEBAPP_SSL_CERT and config.WEBAPP_SSL_KEY:
+            import ssl
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.load_cert_chain(config.WEBAPP_SSL_CERT, config.WEBAPP_SSL_KEY)
+        await web.TCPSite(runner, config.WEBAPP_HOST, config.WEBAPP_PORT, ssl_context=ctx).start()
+    except (OSError, __import__("ssl").SSLError) as e:
         await runner.cleanup()
-        raise SystemExit(f"❌ {config.WEBAPP_PORT}-port band: boshqa bot nusxasi yoki dastur ishlayapti ({e.strerror}).\n"
+        raise SystemExit(f"❌ {config.WEBAPP_PORT}-port ochilmadi ({getattr(e, 'strerror', None) or e}). Port band bo'lishi yoki SSL fayllari noto'g'ri bo'lishi mumkin.\n"
                          f"   Eskisini yoping, yoki .env da WEBAPP_PORT ni o'zgartiring (tunnelni ham shu portga yo'naltiring).")
     log.info("Mini App serveri: %s:%s (URL: %s)", config.WEBAPP_HOST, config.WEBAPP_PORT, config.WEBAPP_URL)
     return runner

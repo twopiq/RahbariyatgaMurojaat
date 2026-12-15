@@ -37,3 +37,7 @@ WEBAPP_DIR = ROOT / "webapp"
 
 # UI boshqa domenda turib API'ga to'g'ridan-to'g'ri murojaat qilsa: ruxsat berilgan manzillar (vergul bilan), masalan https://surovnoma.ttysi.uz
 WEBAPP_CORS_ORIGINS = {x.strip().rstrip("/") for x in os.getenv("WEBAPP_CORS_ORIGINS", "").split(",") if x.strip()}
+
+# Botning o'zi HTTPS bersin (nginx/proxy ishlatilmasa): sertifikat va kalit fayllari yo'li (masalan Let's Encrypt)
+WEBAPP_SSL_CERT = os.getenv("WEBAPP_SSL_CERT", "")
+WEBAPP_SSL_KEY = os.getenv("WEBAPP_SSL_KEY", "")
