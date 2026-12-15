@@ -82,3 +82,10 @@ location /tg/murojaat/ {
 
 Bot o'zi HTTPS bera oladi: `.env` ga `WEBAPP_SSL_CERT=/yo'l/fullchain.pem`, `WEBAPP_SSL_KEY=/yo'l/privkey.pem`, `WEBAPP_PORT=443` (yoki 8443), `WEBAPP_HOST=0.0.0.0` va `WEBAPP_URL=https://BOT-DOMEN` yozing.
 Sertifikat: `certbot certonly --standalone -d BOT-DOMEN` (80-port vaqtincha bo'sh bo'lsin). Boshqa web-server bo'lsa (Apache/Caddy) ularning proxy sozlamasi ham ishlaydi.
+
+## Rasm tayyorlash
+
+Yuklangan rasm avtomatik 4:5 (portret) JPEG ga keltiriladi (`bot/imaging.py`: aylantirish, kesish, 1200×1500 gacha). Eng yaxshi natija uchun:
+- botga rasmni **«Fayl»** (Document) sifatida yuboring (Telegram "Rasm" sifatida siqadi), izohiga `/setphoto rektor` yozing, yoki Mini App'dan yuklang;
+- yoki oldindan tayyorlang: `python tools/prepare_photo.py kirish.jpg chiqish.jpg`.
+Yuz tepada, kamida ~1000 px balandlikdagi aniq rasm tanlang.

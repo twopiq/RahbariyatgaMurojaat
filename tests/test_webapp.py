@@ -111,9 +111,12 @@ async def _main():
     b = await (await c.get("/api/bootstrap", headers=H(1001))).json()
     rk = [l for l in b["leaders"] if l["id"] == "rektor"][0]; assert rk["name"] == "Test Rektor Yangi" and rk["post"] == "Rektor (yangi)"
     assert (await c.put("/api/admin/leaders/rektor", json={"name": {"uz": "x"}}, headers=H(9000))).status == 400
-    png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+    import io as _io
+    from PIL import Image as _I
+    _b = _io.BytesIO(); _I.new("RGB", (900, 600), (10, 120, 110)).save(_b, "PNG"); png = _b.getvalue()
     r = await c.post("/api/admin/leaders/rektor/photo", data=png, headers={**H(9000), "Content-Type": "image/png"}); assert r.status == 200
-    url = (await r.json())["photo"]; assert (await c.get(url)).status == 200
+    url = (await r.json())["photo"]; assert (await c.get(url)).status == 200 and url.endswith(".jpg")
+    _im = _I.open(_io.BytesIO(await (await c.get(url)).read())); assert abs(_im.size[0] / _im.size[1] - 0.8) < 0.01, _im.size
     assert (await c.post("/api/admin/leaders/rektor/photo", data=b"not an image", headers=H(9000))).status == 400
     assert (await c.post("/api/admin/leaders/rektor/photo", data=png, headers=H(1001))).status == 403
     from bot.leaders import BY_ID

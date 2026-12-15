@@ -814,7 +814,7 @@ async def a_leaders(m: Message, bot: Bot):
 HELP_EDIT = ("✏️ <b>Rahbar ma'lumotlarini o'zgartirish</b>\n"
              "<code>/setname rektor uz Familiya Ism Sharif</code>\n"
              "<code>/setpost rektor uz Lavozim matni</code>\n"
-             "Tillar: uz / ru / en. Rasm: rasmni yuboring, izohiga <code>/setphoto rektor</code> yozing.\n"
+             "Tillar: uz / ru / en. Rasm: rasmni <b>«Fayl»</b> sifatida (siqilmasin) yuborib, izohiga <code>/setphoto rektor</code> yozing.\n"
              "Rahbar id'lari: /leaders")
 
 
@@ -845,19 +845,23 @@ async def a_editleader(m: Message):
     await m.answer(HELP_EDIT)
 
 
-@admin.message(F.photo, F.caption.startswith("/setphoto"))
+@admin.message(F.photo | F.document, F.caption.startswith("/setphoto"))
 async def a_setphoto(m: Message, bot: Bot):
+    """Eng yaxshi sifat uchun rasmni «Fayl» (Document) sifatida yuboring — Telegram uni siqmaydi."""
     parts = m.caption.split()
     if len(parts) < 2 or parts[1] not in BY_ID:
         return await m.answer(HELP_EDIT)
+    if m.document and not (m.document.mime_type or "").startswith("image/"):
+        return await m.answer("⚠️ Faqat rasm fayli (JPG/PNG/WEBP).")
     import io
     buf = io.BytesIO()
-    await bot.download(m.photo[-1], destination=buf)
+    await bot.download(m.document or m.photo[-1], destination=buf)
     try:
         await leader_admin.set_photo(parts[1], buf.getvalue())
     except leader_admin.EditError as e:
-        return await m.answer(f"⚠️ Rasm qabul qilinmadi ({e}).")
-    await m.answer("✅ Rasm yangilandi.")
+        return await m.answer(f"⚠️ Rasm qabul qilinmadi ({e}). JPG/PNG/WEBP, 8 MB gacha.")
+    note = "" if m.document else "\nℹ️ Eng yaxshi sifat uchun keyingi safar rasmni «Fayl» sifatida yuboring (siqilmaydi)."
+    await m.answer("✅ Rasm yangilandi (4:5 formatga keltirildi)." + note)
 
 
 @admin.message(Command("bind"))

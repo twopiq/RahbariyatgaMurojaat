@@ -1,7 +1,7 @@
 """Adminlar rahbar ma'lumotlarini (ism, lavozim, rasm) o'zgartiradi. Bot buyruqlari va Mini App shu funksiyalardan foydalanadi."""
 import time
 
-from . import config, leaders
+from . import config, imaging, leaders
 from .db import db
 
 LANGS = ("uz", "ru", "en")
@@ -51,13 +51,16 @@ def sniff(data: bytes) -> str | None:
 async def set_photo(leader_id: str, data: bytes) -> str:
     if len(data) > MAX_PHOTO:
         raise EditError("too_big")
-    ext = sniff(data)
-    if not ext:
+    if not sniff(data):
         raise EditError("format")
     if leader_id not in leaders.BY_ID or leader_id == "test":
         raise EditError("leader")
+    try:
+        data = imaging.normalize(data)          # 4:5, JPEG, toza sifat
+    except Exception:
+        raise EditError("format")
     config.PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
-    name = f"{leader_id}-{int(time.time())}.{ext}"
+    name = f"{leader_id}-{int(time.time())}.jpg"
     (config.PHOTOS_DIR / name).write_bytes(data)
     old = leaders.BY_ID[leader_id].card
     await _upsert(leader_id, card=name)
