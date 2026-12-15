@@ -86,6 +86,9 @@ label.l{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 .chead .m{min-width:0;flex:1}
 .chead b{display:block;font-size:14.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chead small{color:var(--muted);font-size:12.5px}
+.bk{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--text);display:none;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.bk:hover{background:var(--soft)}
+.bk svg{width:20px;height:20px}
 .chead .x{border:1px solid #f1b5af;color:var(--danger);background:#fff;border-radius:999px;font:inherit;font-size:12.5px;padding:6px 12px;font-weight:600}
 .info{background:var(--soft);color:#24534f;font-size:13px;padding:8px 14px;flex:none;border-bottom:1px solid #b9e4de}
 .msgs{flex:1;overflow-y:auto;padding:12px 12px 6px;display:flex;flex-direction:column;gap:6px;
@@ -113,6 +116,7 @@ label.l{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
 <body>
 <div id="app">
   <header class="top" id="top">
+    <button class="bk" id="bk" aria-label="Orqaga" title="Orqaga"></button>
     <div class="logo"><svg viewBox="0 0 48 48" fill="none"><path d="M13 15h22M24 15v20" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/></svg></div>
     <div class="t"><h1 id="ttl">TTYSI</h1><small id="sub"></small></div>
   </header>
@@ -267,10 +271,13 @@ function renderTabs() {
   nav.innerHTML = items.map(([k, l, ic]) => `<button data-k="${k}" class="${S.tab === k ? "on" : ""}">${ic}<span>${L(l)}</span></button>`).join("");
   nav.querySelectorAll("button").forEach(b => b.onclick = () => { S.stack = []; go(b.dataset.k); });
 }
+const BKSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>';
+function setBack(show, fn) { const b = $("#bk"); b.innerHTML = BKSVG; b.style.display = show ? "flex" : "none"; b.onclick = fn || back; }
 function chrome(opts) {  // opts: {tabs, back, chat}
   $("#tabs").style.display = opts.tabs ? "flex" : "none";
   $("#top").style.display = opts.chat ? "none" : "flex";
   view.className = opts.chat ? "chat" : "";
+  setBack(S.stack.length > 0);
   if (tg) safe(() => { if (S.stack.length) tg.BackButton.show(); else tg.BackButton.hide(); });
 }
 function back() { stopPoll(); const prev = S.stack.pop(); if (prev) prev(); else go(S.tab); }
@@ -394,7 +401,7 @@ async function openTicket(id, backOverride) {
   };
   const build = () => {
     const a = head.appellant;
-    view.innerHTML = `<div class="chead"><img class="ava" src="${u(head.leader_photo) || ""}" alt=""><div class="m">
+    view.innerHTML = `<div class="chead"><button class="bk" id="cb" style="display:flex" aria-label="Orqaga">${BKSVG}</button><img class="ava" src="${u(head.leader_photo) || ""}" alt=""><div class="m">
       <b>${esc(head.role === "user" || head.also_leader && mine === "user" ? head.leader : (a ? a.name : head.leader))}</b>
       <small>#${head.id} · <span id="st">${head.closed ? L("closed") : L("open")}</span></small></div>
       ${mine === "leader" && !head.closed ? `<button class="x" id="cl">${L("closeT")}</button>` : ""}</div>
@@ -411,6 +418,7 @@ async function openTicket(id, backOverride) {
         try { await api(`/api/tickets/${id}/messages`, {body: {text, as: head.also_leader ? mine : undefined}}); mt.value = ""; mt.style.height = "auto"; await tick(); }
         catch (e) { toast(errText(e)); haptic("error"); } sd.disabled = !mt.value.trim(); mt.focus(); };
     }
+    const cb = $("#cb"); if (cb) cb.onclick = () => back();
     const cl = $("#cl"); if (cl) cl.onclick = () => { const run = async () => { await api(`/api/tickets/${id}/close`, {body: {}}); haptic("success"); head.closed = true; head.can_write = false; build(); };
       const ask = () => confirm(L("closeQ")) && run();
       if (tg && tg.showConfirm) { try { tg.showConfirm(L("closeQ"), ok => ok && run()); } catch (e) { ask(); } } else ask(); };
@@ -450,6 +458,7 @@ async function openTicket(id, backOverride) {
 async function pageArchive() {
   chrome({tabs: true}); renderTabs(); setHeader(L("archive"), "");
   const {y, m, d} = S.arch;
+  if (y) setBack(true, () => { if (d) S.arch.d = null; else if (m) S.arch.m = null; else S.arch.y = null; pageArchive(); });
   const q = new URLSearchParams(); if (y) q.set("y", y); if (m) q.set("m", m); if (d) q.set("d", d);
   const crumb = [`<a data-l="0">${L("archive")}</a>`];
   if (y) crumb.push(`<a data-l="1">${y}</a>`); if (m) crumb.push(`<a data-l="2">${L("months_")[+m]}</a>`); if (d) crumb.push(`<span>${d}</span>`);
