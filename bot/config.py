@@ -5,7 +5,19 @@ from dotenv import load_dotenv
 load_dotenv()
 ROOT = Path(__file__).resolve().parent.parent
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
-ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x}
+def _ids(raw: str) -> set:
+    out = set()
+    for x in raw.replace(" ", "").split(","):
+        if not x:
+            continue
+        if x.lstrip("-").isdigit():
+            out.add(int(x))
+        else:
+            print(f"⚠️ ADMIN_IDS: '{x}' raqam emas — o'tkazib yuborildi (.env ni tekshiring)")
+    return out
+
+
+ADMIN_IDS = _ids(os.getenv("ADMIN_IDS", ""))
 BOT_USERNAME = os.getenv("BOT_USERNAME", "").lstrip("@")
 DB_PATH = ROOT / os.getenv("DB_PATH", "data/bot.sqlite3")
 CARDS_DIR = ROOT / "assets" / "cards"
