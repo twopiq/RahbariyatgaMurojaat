@@ -418,6 +418,11 @@ def make_app(bot: Bot) -> web.Application:
 async def start_web(bot: Bot) -> web.AppRunner:
     runner = web.AppRunner(make_app(bot))
     await runner.setup()
-    await web.TCPSite(runner, config.WEBAPP_HOST, config.WEBAPP_PORT).start()
+    try:
+        await web.TCPSite(runner, config.WEBAPP_HOST, config.WEBAPP_PORT).start()
+    except OSError as e:
+        await runner.cleanup()
+        raise SystemExit(f"❌ {config.WEBAPP_PORT}-port band: boshqa bot nusxasi yoki dastur ishlayapti ({e.strerror}).\n"
+                         f"   Eskisini yoping, yoki .env da WEBAPP_PORT ni o'zgartiring (tunnelni ham shu portga yo'naltiring).")
     log.info("Mini App serveri: %s:%s (URL: %s)", config.WEBAPP_HOST, config.WEBAPP_PORT, config.WEBAPP_URL)
     return runner
