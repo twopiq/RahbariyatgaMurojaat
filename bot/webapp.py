@@ -14,7 +14,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from . import config, realtime
+from . import config, leader_admin, leaders, realtime
 from .db import db
 from .handlers import deliver_user_msg, lang_of, notify_admins
 from .i18n import T, t
@@ -294,6 +294,45 @@ async def api_stream(request):
     return resp
 
 
+def admin_only(request):
+    if request["uid"] not in config.ADMIN_IDS:
+        raise web.HTTPForbidden(text=json.dumps({"error": "forbidden"}), content_type="application/json")
+
+
+async def api_leader_get(request):
+    admin_only(request)
+    l = leaders.BY_ID.get(request.match_info["id"])
+    if not l:
+        return err("leader", 404)
+    return web.json_response({"id": l.id, "name": l.name, "post": l.post, "photo": f"/cards/{l.card}"})
+
+
+async def api_leader_put(request):
+    admin_only(request)
+    d = await request.json()
+    try:
+        await leader_admin.update_texts(request.match_info["id"], d.get("name"), d.get("post"))
+    except leader_admin.EditError as e:
+        return err(f"bad_{e}")
+    return web.json_response({"ok": True})
+
+
+async def api_leader_photo(request):
+    admin_only(request)
+    try:
+        name = await leader_admin.set_photo(request.match_info["id"], await request.read())
+    except leader_admin.EditError as e:
+        return err(f"bad_{e}")
+    return web.json_response({"ok": True, "photo": f"/cards/{name}"})
+
+
+async def card_file(request):
+    path = leaders.card_path(request.match_info["name"])
+    if not path.exists():
+        raise web.HTTPNotFound()
+    return web.FileResponse(path, headers={"Cache-Control": "no-cache"})
+
+
 async def api_archive(request):
     """Yil -> oy -> kun -> murojaatlar. Admin hammasini, rahbar o'zinikini ko'radi."""
     uid = request["uid"]
@@ -329,12 +368,12 @@ async def index(request):
 
 
 def make_app(bot: Bot) -> web.Application:
-    app = web.Application(middlewares=[auth_mw])
+    app = web.Application(middlewares=[auth_mw], client_max_size=leader_admin.MAX_PHOTO + 1024)
     app["bot"] = bot
     r = app.router
     r.add_get("/", index)
     r.add_get("/health", lambda _: web.Response(text="ok"))
-    r.add_static("/cards/", config.CARDS_DIR, append_version=True)
+    r.add_get("/cards/{name}", card_file)
     r.add_get("/api/bootstrap", api_bootstrap)
     r.add_post("/api/profile", api_profile)
     r.add_get("/api/tickets", api_tickets)
@@ -343,6 +382,9 @@ def make_app(bot: Bot) -> web.Application:
     r.add_post("/api/tickets/{id:\\d+}/messages", api_msg_send)
     r.add_post("/api/tickets/{id:\\d+}/close", api_close)
     r.add_get("/api/tickets/{id:\\d+}/stream", api_stream)
+    r.add_get("/api/admin/leaders/{id}", api_leader_get)
+    r.add_put("/api/admin/leaders/{id}", api_leader_put)
+    r.add_post("/api/admin/leaders/{id}/photo", api_leader_photo)
     r.add_get("/api/archive", api_archive)
     return app
 

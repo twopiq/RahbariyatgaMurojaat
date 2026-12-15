@@ -151,7 +151,7 @@ function initTg() {
 
 /* ---------- i18n ---------- */
 const I = {
-uz:{loading:"Yuklanmoqda…",slow:"Internet sekin ishlayapti, kuting…",eTimeout:"Server javob bermayapti (vaqt tugadi)",eNet2:"Serverga ulanib bo'lmadi",retry:"Qayta urinish",details:"Tafsilot",appTitle:"Rahbariyatga murojaat",appSub:"Toshkent to'qimachilik va yengil sanoat instituti",
+uz:{edit:"✏️ Ma'lumotni tahrirlash",editT:"Rahbarni tahrirlash",nameLbl:"F.I.Sh.",postLbl:"Lavozim",photoLbl:"Rasm",choosePhoto:"Yangi rasm tanlash",photoNote:"JPG, PNG yoki WEBP, 8 MB gacha",eBadPhoto:"Rasm qabul qilinmadi (JPG/PNG/WEBP, 8 MB gacha)",eBadText:"Matn 2–200 belgi bo'lsin",loading:"Yuklanmoqda…",slow:"Internet sekin ishlayapti, kuting…",eTimeout:"Server javob bermayapti (vaqt tugadi)",eNet2:"Serverga ulanib bo'lmadi",retry:"Qayta urinish",details:"Tafsilot",appTitle:"Rahbariyatga murojaat",appSub:"Toshkent to'qimachilik va yengil sanoat instituti",
   tabLeaders:"Rahbarlar",tabAppeals:"Murojaatlar",tabArchive:"Arxiv",tabProfile:"Profil",
   heroT:"Kimga murojaat qilmoqchisiz?",heroP:"Rahbarni tanlang va murojaatingizni yozing. Javob shu yerda va Telegramda keladi.",
   search:"Ism yoki lavozim bo'yicha qidirish",gRector:"Rektor",gProrector:"Prorektorlar",gFaculty:"Fakultet dekanlari",gOther:"Boshqa xodimlar",
@@ -168,7 +168,7 @@ uz:{loading:"Yuklanmoqda…",slow:"Internet sekin ishlayapti, kuting…",eTimeou
   eLong:"Matn juda uzun",eRate:"Soatiga 5 tadan ko'p yangi murojaat yuborib bo'lmaydi",eNet:"Xatolik. Qayta urinib ko'ring",eAuth:"Ilovani Telegram ichidan oching",
   months_:["","Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentabr","Oktabr","Noyabr","Dekabr"],today:"Bugun",
   noRes:"Hech narsa topilmadi"},
-ru:{loading:"Загрузка…",slow:"Медленное соединение, подождите…",eTimeout:"Сервер не отвечает (время вышло)",eNet2:"Не удалось подключиться к серверу",retry:"Повторить",details:"Подробности",appTitle:"Обращение к руководству",appSub:"Ташкентский институт текстильной и лёгкой промышленности",
+ru:{edit:"✏️ Изменить данные",editT:"Редактирование руководителя",nameLbl:"Ф.И.О.",postLbl:"Должность",photoLbl:"Фото",choosePhoto:"Выбрать новое фото",photoNote:"JPG, PNG или WEBP, до 8 МБ",eBadPhoto:"Фото не принято (JPG/PNG/WEBP, до 8 МБ)",eBadText:"Текст: от 2 до 200 символов",loading:"Загрузка…",slow:"Медленное соединение, подождите…",eTimeout:"Сервер не отвечает (время вышло)",eNet2:"Не удалось подключиться к серверу",retry:"Повторить",details:"Подробности",appTitle:"Обращение к руководству",appSub:"Ташкентский институт текстильной и лёгкой промышленности",
   tabLeaders:"Руководство",tabAppeals:"Обращения",tabArchive:"Архив",tabProfile:"Профиль",
   heroT:"К кому вы хотите обратиться?",heroP:"Выберите руководителя и напишите обращение. Ответ придёт здесь и в Telegram.",
   search:"Поиск по имени или должности",gRector:"Ректор",gProrector:"Проректоры",gFaculty:"Деканы факультетов",gOther:"Другие сотрудники",
@@ -185,7 +185,7 @@ ru:{loading:"Загрузка…",slow:"Медленное соединение,
   eLong:"Слишком длинный текст",eRate:"Нельзя отправлять более 5 новых обращений в час",eNet:"Ошибка. Попробуйте ещё раз",eAuth:"Откройте приложение внутри Telegram",
   months_:["","Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"],today:"Сегодня",
   noRes:"Ничего не найдено"},
-en:{loading:"Loading…",slow:"Slow connection, please wait…",eTimeout:"The server is not responding (timed out)",eNet2:"Could not connect to the server",retry:"Retry",details:"Details",appTitle:"Contact the leadership",appSub:"Tashkent Institute of Textile and Light Industry",
+en:{edit:"✏️ Edit details",editT:"Edit leader",nameLbl:"Full name",postLbl:"Position",photoLbl:"Photo",choosePhoto:"Choose a new photo",photoNote:"JPG, PNG or WEBP, up to 8 MB",eBadPhoto:"Photo rejected (JPG/PNG/WEBP, up to 8 MB)",eBadText:"Text must be 2–200 characters",loading:"Loading…",slow:"Slow connection, please wait…",eTimeout:"The server is not responding (timed out)",eNet2:"Could not connect to the server",retry:"Retry",details:"Details",appTitle:"Contact the leadership",appSub:"Tashkent Institute of Textile and Light Industry",
   tabLeaders:"Leadership",tabAppeals:"Appeals",tabArchive:"Archive",tabProfile:"Profile",
   heroT:"Who would you like to contact?",heroP:"Choose a leader and write your appeal. The reply arrives here and in Telegram.",
   search:"Search by name or position",gRector:"Rector",gProrector:"Vice-Rectors",gFaculty:"Faculty deans",gOther:"Other staff",
@@ -212,13 +212,14 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const view = $("#view");
 
-const API_TIMEOUT = 15000;
+const API_TIMEOUT = 15000;   // rasm yuklash uchun api() ga timeout: 60000 beriladi
 async function api(path, opts = {}) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), opts.timeout || API_TIMEOUT);
   try {
-    const r = await fetch(path, {method: opts.body ? "POST" : "GET", signal: ac.signal,
-      headers: {"Content-Type":"application/json","X-Init-Data": getInit()},
-      body: opts.body ? JSON.stringify(opts.body) : undefined});
+    const raw = opts.rawBody;
+    const r = await fetch(path, {method: opts.method || ((opts.body || raw) ? "POST" : "GET"), signal: ac.signal,
+      headers: {"Content-Type": raw ? (raw.type || "application/octet-stream") : "application/json", "X-Init-Data": getInit()},
+      body: raw ? raw : (opts.body ? JSON.stringify(opts.body) : undefined)});
     let j = {}; try { j = await r.json(); } catch (e) {}
     if (!r.ok) { const e = new Error(j.error || ("http " + r.status)); e.code = j.error || "http"; e.status = r.status; e.api = true; throw e; }
     return j;
@@ -228,7 +229,7 @@ async function api(path, opts = {}) {
   } finally { clearTimeout(tm); }
 }
 function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2400); }
-const ERR = {timeout:"eTimeout",offline:"eNet2",name:"eName",phone:"ePhone",status:"eStatus",empty:"eEmpty",too_long:"eLong",ratelimit:"eRate",auth:"eAuth"};
+const ERR = {bad_format:"eBadPhoto",bad_too_big:"eBadPhoto",bad_name_uz:"eBadText",bad_name_ru:"eBadText",bad_name_en:"eBadText",bad_post_uz:"eBadText",bad_post_ru:"eBadText",bad_post_en:"eBadText",timeout:"eTimeout",offline:"eNet2",name:"eName",phone:"ePhone",status:"eStatus",empty:"eEmpty",too_long:"eLong",ratelimit:"eRate",auth:"eAuth"};
 const errText = e => L(ERR[e.code] || "eNet");
 const haptic = t => safe(() => tg.HapticFeedback.notificationOccurred(t));
 function errBox(e, retry) {
@@ -306,8 +307,31 @@ function leaderDetail(id) {
   const l = S.leaders.find(x => x.id === id);
   chrome({tabs: false}); setHeader(L("tabLeaders"), "");
   view.innerHTML = `<img class="big" src="${l.photo}" alt=""><h2 style="margin:14px 0 2px;font-size:22px">${esc(l.name)}</h2>
-    <p style="margin:0 0 16px;color:var(--muted)">${esc(l.post)}</p><button class="btn" id="w">${L("write")}</button>`;
+    <p style="margin:0 0 16px;color:var(--muted)">${esc(l.post)}</p><button class="btn" id="w">${L("write")}</button>${S.roles.admin && l.id !== "test" ? `<div style="height:10px"></div><button class="btn sec" id="ed">${L("edit")}</button>` : ""}`;
+  if ($("#ed")) $("#ed").onclick = () => { push(() => leaderDetail(id)); leaderEdit(id); };
   $("#w").onclick = () => { push(() => leaderDetail(id)); S.me.full_name && S.me.status && S.me.phone ? compose(id) : profileForm(() => compose(id), true); };
+}
+async function leaderEdit(id) {
+  chrome({tabs: false}); setHeader(L("editT"), ""); view.innerHTML = spin();
+  let d; try { d = await api("/api/admin/leaders/" + id); } catch (e) { view.innerHTML = errBox(e, () => leaderEdit(id)); return; }
+  const f = (k, lbl, obj) => `<label class="l">${lbl} (${k.toUpperCase()})</label><input class="field" data-g="${obj}" data-l="${k}" value="${esc(d[obj][k])}" maxlength="200">`;
+  view.innerHTML = `<img class="big" id="pv" src="${d.photo}" alt="" style="max-height:260px">
+    <label class="l">${L("photoLbl")}</label><input type="file" id="ph" accept="image/jpeg,image/png,image/webp" style="display:none">
+    <button class="btn sec" id="pick">${L("choosePhoto")}</button><div class="note">${L("photoNote")}</div>
+    ${["uz","ru","en"].map(k => f(k, L("nameLbl"), "name")).join("")}${["uz","ru","en"].map(k => f(k, L("postLbl"), "post")).join("")}
+    <div class="err" id="er"></div><div style="height:14px"></div><button class="btn" id="sv">${L("save")}</button>`;
+  let file = null;
+  $("#pick").onclick = () => $("#ph").click();
+  $("#ph").onchange = e => { file = e.target.files[0] || null; if (file) $("#pv").src = URL.createObjectURL(file); };
+  $("#sv").onclick = async () => {
+    $("#er").textContent = ""; $("#sv").disabled = true;
+    const g = {name: {}, post: {}}; view.querySelectorAll("input[data-g]").forEach(i => g[i.dataset.g][i.dataset.l] = i.value);
+    try {
+      await api("/api/admin/leaders/" + id, {method: "PUT", body: g});
+      if (file) await api(`/api/admin/leaders/${id}/photo`, {rawBody: file, timeout: 60000});
+      haptic("success"); toast(L("saved")); await boot(true); S.stack.pop(); leaderDetail(id);
+    } catch (e) { $("#sv").disabled = false; $("#er").textContent = errText(e); haptic("error"); }
+  };
 }
 function compose(id) {
   const l = S.leaders.find(x => x.id === id);

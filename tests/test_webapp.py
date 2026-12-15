@@ -103,6 +103,21 @@ async def _main():
     assert (await c.post(f"/api/tickets/{tid}/close", json={}, headers=H(1001))).status == 403
     assert (await c.post(f"/api/tickets/{tid}/close", json={}, headers=H(2002))).status == 200
     assert (await c.post(f"/api/tickets/{tid}/messages", json={"text": "x"}, headers=H(1001))).status == 409
+    # adminlar rahbar ma'lumotini o'zgartiradi
+    assert (await c.put("/api/admin/leaders/rektor", json={"name": {"uz": "Yangi Ism"}}, headers=H(1001))).status == 403
+    assert (await c.get("/api/admin/leaders/rektor", headers=H(2002))).status == 403
+    r = await c.put("/api/admin/leaders/rektor", json={"name": {"uz": "Test Rektor Yangi", "ru": "Тест"}, "post": {"uz": "Rektor (yangi)"}}, headers=H(9000))
+    assert r.status == 200
+    b = await (await c.get("/api/bootstrap", headers=H(1001))).json()
+    rk = [l for l in b["leaders"] if l["id"] == "rektor"][0]; assert rk["name"] == "Test Rektor Yangi" and rk["post"] == "Rektor (yangi)"
+    assert (await c.put("/api/admin/leaders/rektor", json={"name": {"uz": "x"}}, headers=H(9000))).status == 400
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+    r = await c.post("/api/admin/leaders/rektor/photo", data=png, headers={**H(9000), "Content-Type": "image/png"}); assert r.status == 200
+    url = (await r.json())["photo"]; assert (await c.get(url)).status == 200
+    assert (await c.post("/api/admin/leaders/rektor/photo", data=b"not an image", headers=H(9000))).status == 400
+    assert (await c.post("/api/admin/leaders/rektor/photo", data=png, headers=H(1001))).status == 403
+    from bot.leaders import BY_ID
+    assert BY_ID["rektor"].card == url.split("/")[-1] and BY_ID["rektor"].name["ru"] == "Тест"
     await c.close()
     print("WEBAPP OK")
 

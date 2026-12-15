@@ -117,6 +117,10 @@ async def main():
     # qidiruv, ruscha til, admin
     n = len(LOG); await say(U, "kamilova")
     assert any(isinstance(m, SendMessage) and m.reply_markup and "Kamilova" in m.text for m in LOG[n:])
+    n = len(LOG); await say(9000, "/setname rektor uz Teshabayev Tulkin Zakirovich"); await say(9000, "/setpost rektor en The Rector")
+    from bot.leaders import BY_ID
+    assert BY_ID["rektor"].name["uz"] == "Teshabayev Tulkin Zakirovich" and BY_ID["rektor"].post["en"] == "The Rector"
+    n = len(LOG); await say(U, "/setname rektor uz Hacker"); assert BY_ID["rektor"].name["uz"] != "Hacker"
     n = len(LOG); await say(9000, "/leaders"); await say(9000, "/stats")
     print([ (m.text or "")[:60] for m in LOG[n:] if getattr(m, "chat_id", 0) == 9000])
     # rate limit

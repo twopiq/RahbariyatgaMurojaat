@@ -14,7 +14,7 @@ class Leader:
 
 LEADERS = [
     Leader("rektor", "02.jpg",
-           {"uz": "Vaxabov Davron Abdujalalovich", "ru": "Вахабов Даврон Абдужалалович", "en": "Vakhabov Davron Abdujalalovich"},
+           {"uz": "Teshabayev Tulkin Zakirovich", "ru": "Тешабаев Тулкин Закирович", "en": "Teshabaev Tulkin Zakirovich"},
            {"uz": "Rektor", "ru": "Ректор", "en": "Rector"}, "rector", short={"uz": 'Rektor', "ru": 'Ректор', "en": 'Rector'}),
     Leader("pr_yoshlar", "03.jpg",
            {"uz": "Nasimov Baxtiyor Vasiyevich", "ru": "Насимов Бахтиёр Васиевич", "en": "Nasimov Bakhtiyor Vasiyevich"},
@@ -69,3 +69,36 @@ if TEST_MODE:
         {"uz": "Sinov uchun (test)", "ru": "Для проверки (тест)", "en": "For testing"}, "other",
         short={"uz": "🧪 TEST (sinov)", "ru": "🧪 ТЕСТ", "en": "🧪 TEST"}))
     BY_ID["test"] = LEADERS[-1]
+
+
+# ---- adminlar o'zgartirgan ma'lumotlar (bazadan) — xotiradagi ro'yxatni joyida yangilaydi
+import dataclasses  # noqa: E402
+from . import config  # noqa: E402
+
+
+def apply_override(row) -> None:
+    """row: leader_overrides qatori (None bo'lmagan ustunlargina qo'llanadi)."""
+    old = BY_ID.get(row["leader_id"])
+    if not old:
+        return
+    kw = {}
+    name = {k: row[f"name_{k}"] or old.name[k] for k in ("uz", "ru", "en")}
+    post = {k: row[f"post_{k}"] or old.post[k] for k in ("uz", "ru", "en")}
+    if name != old.name:
+        kw["name"] = name
+    if post != old.post:
+        kw["post"], kw["short"] = post, dict(post)
+    if row["card"]:
+        kw["card"] = row["card"]
+    if not kw:
+        return
+    new = dataclasses.replace(old, **kw)
+    LEADERS[LEADERS.index(old)] = new
+    BY_ID[new.id] = new
+
+
+def card_path(card: str):
+    """Rasm fayli: adminlar yuklagan bo'lsa data/photos, aks holda assets/cards."""
+    card = card.replace("/", "").replace("\\", "")
+    up = config.PHOTOS_DIR / card
+    return up if up.exists() else config.CARDS_DIR / card

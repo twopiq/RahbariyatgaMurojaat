@@ -12,10 +12,10 @@ from aiogram.types import (CallbackQuery, FSInputFile, InlineKeyboardButton, Inl
                            KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove, WebAppInfo)
 
 from . import config
-from . import realtime
+from . import leader_admin, realtime
 from .db import db
 from .i18n import LANGS, T, all_variants, t
-from .leaders import BY_ID, LEADERS
+from .leaders import BY_ID, LEADERS, card_path
 
 log = logging.getLogger(__name__)
 router = Router()
@@ -109,7 +109,7 @@ def cancel_kb(lang: str) -> InlineKeyboardMarkup:
 
 async def send_card(bot: Bot, chat_id: int, leader, lang: str, kb):
     caption = f"<b>{html.escape(leader.name[lang])}</b>\n{html.escape(leader.post[lang])}"
-    photo = _card_cache.get(leader.card) or FSInputFile(config.CARDS_DIR / leader.card)
+    photo = _card_cache.get(leader.card) or FSInputFile(card_path(leader.card))
     await wipe(bot, chat_id)
     m = await bot.send_photo(chat_id, photo, caption=caption, reply_markup=kb)
     track(chat_id, m.message_id)
@@ -809,6 +809,55 @@ async def a_leaders(m: Message, bot: Bot):
     text = "\n".join(lines)
     for i in range(0, len(text), 3800):
         await m.answer(text[i:i + 3800], disable_web_page_preview=True)
+
+
+HELP_EDIT = ("✏️ <b>Rahbar ma'lumotlarini o'zgartirish</b>\n"
+             "<code>/setname rektor uz Familiya Ism Sharif</code>\n"
+             "<code>/setpost rektor uz Lavozim matni</code>\n"
+             "Tillar: uz / ru / en. Rasm: rasmni yuboring, izohiga <code>/setphoto rektor</code> yozing.\n"
+             "Rahbar id'lari: /leaders")
+
+
+async def _edit_texts(m: Message, command: CommandObject, key: str):
+    a = (command.args or "").split(maxsplit=2)
+    if len(a) < 3 or a[0] not in BY_ID or a[1] not in ("uz", "ru", "en"):
+        return await m.answer(HELP_EDIT)
+    try:
+        await leader_admin.update_texts(a[0], **{key: {a[1]: a[2]}})
+    except leader_admin.EditError:
+        return await m.answer("⚠️ Matn 2–200 belgi bo'lishi kerak (yoki id noto'g'ri).")
+    l = BY_ID[a[0]]
+    await m.answer(f"✅ {html.escape(l.name['uz'])} — {html.escape(l.post['uz'])}")
+
+
+@admin.message(Command("setname"))
+async def a_setname(m: Message, command: CommandObject):
+    await _edit_texts(m, command, "name")
+
+
+@admin.message(Command("setpost"))
+async def a_setpost(m: Message, command: CommandObject):
+    await _edit_texts(m, command, "post")
+
+
+@admin.message(Command("editleader"))
+async def a_editleader(m: Message):
+    await m.answer(HELP_EDIT)
+
+
+@admin.message(F.photo, F.caption.startswith("/setphoto"))
+async def a_setphoto(m: Message, bot: Bot):
+    parts = m.caption.split()
+    if len(parts) < 2 or parts[1] not in BY_ID:
+        return await m.answer(HELP_EDIT)
+    import io
+    buf = io.BytesIO()
+    await bot.download(m.photo[-1], destination=buf)
+    try:
+        await leader_admin.set_photo(parts[1], buf.getvalue())
+    except leader_admin.EditError as e:
+        return await m.answer(f"⚠️ Rasm qabul qilinmadi ({e}).")
+    await m.answer("✅ Rasm yangilandi.")
 
 
 @admin.message(Command("bind"))

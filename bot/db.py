@@ -1,7 +1,7 @@
 import secrets
 import aiosqlite
 from .config import DB_PATH
-from . import realtime
+from . import leaders, realtime
 from .leaders import LEADERS
 
 SCHEMA = """
@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS messages(
   src_chat INTEGER, src_msg INTEGER, delivered INTEGER DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS msg_map(
   chat_id INTEGER, message_id INTEGER, ticket_id INTEGER, PRIMARY KEY(chat_id, message_id));
+CREATE TABLE IF NOT EXISTS leader_overrides(
+  leader_id TEXT PRIMARY KEY, name_uz TEXT, name_ru TEXT, name_en TEXT,
+  post_uz TEXT, post_ru TEXT, post_en TEXT, card TEXT);
 CREATE INDEX IF NOT EXISTS ix_t_user ON tickets(user_id);
 """
 
@@ -41,6 +44,8 @@ class DB:
             await self.c.execute("INSERT OR IGNORE INTO leader_accounts(leader_id, code) VALUES(?,?)",
                                  (l.id, secrets.token_urlsafe(9)))
         await self.c.commit()
+        for r in await self.all("SELECT * FROM leader_overrides"):
+            leaders.apply_override(r)
 
     async def one(self, q, *a):
         async with self.c.execute(q, a) as cur:

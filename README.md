@@ -46,3 +46,10 @@ Bot va Mini App bitta bazadan foydalanadi: Mini App'dan yozilgan xabar rahbarga 
 
 Xavfsizlik: har bir API so'rovi Telegram `initData` (HMAC-SHA256, bot tokeni bilan) orqali tekshiriladi; murojaatni faqat egasi, shu rahbar va adminlar ko'radi.
 Test: `python -m tests.test_webapp`.
+
+## Rahbar ma'lumotlarini adminlar o'zgartiradi
+
+`ADMIN_IDS` dagilar rahbarning ism, lavozim (uz/ru/en) va rasmini o'zgartira oladi; o'zgarish bazaga saqlanadi (`data/`), qayta ishga tushirishda ham qoladi.
+- **Mini App:** Rahbarlar → rahbarni tanlang → «✏️ Ma'lumotni tahrirlash».
+- **Bot:** `/setname rektor uz Familiya Ism Sharif`, `/setpost rektor en The Rector`, rasm — rasmni yuborib izohiga `/setphoto rektor` yozing. Id'lar: `/leaders`; yordam: `/editleader`.
+- Yuklangan rasmlar `data/photos/` da saqlanadi (serverda bu papkani zaxiralang).

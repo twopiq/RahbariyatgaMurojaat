@@ -9,6 +9,7 @@ ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split("
 BOT_USERNAME = os.getenv("BOT_USERNAME", "").lstrip("@")
 DB_PATH = ROOT / os.getenv("DB_PATH", "data/bot.sqlite3")
 CARDS_DIR = ROOT / "assets" / "cards"
+PHOTOS_DIR = DB_PATH.parent / "photos"      # adminlar yuklagan rasmlar
 MAX_APPEALS_PER_HOUR = 5
 MAX_TEXT = 3500
 
