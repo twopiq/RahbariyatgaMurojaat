@@ -19,7 +19,7 @@ class BotTest extends TgTestCase
 
     public function test_webhook_secret_is_checked(): void
     {
-        $this->postJson('/tg/murojaat/bot/wrong', [])->assertNotFound();
+        $this->postJson('/telegram/webhook/wrong', [])->assertNotFound();
         $this->hook($this->msg(self::USER, '/start'))->assertOk();
     }
 

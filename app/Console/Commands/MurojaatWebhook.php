@@ -23,7 +23,7 @@ class MurojaatWebhook extends Command
             return self::SUCCESS;
         }
         Leader::syncDefaults();
-        $url = rtrim((string) config('app.url'), '/').'/'.config('murojaat.prefix').'/bot/'.Telegram::webhookSecret();
+        $url = rtrim((string) config('app.url'), '/').'/telegram/webhook/'.Telegram::webhookSecret();
         if (! str_starts_with($url, 'https://')) {
             $this->error("APP_URL https:// bilan boshlanishi kerak (hozir: {$url}). Telegram faqat HTTPS webhook qabul qiladi.");
             return self::FAILURE;
@@ -33,13 +33,7 @@ class MurojaatWebhook extends Command
         $tg->call('setMyCommands', ['commands' => [
             ['command' => 'start', 'description' => 'Boshlash / Start / Начать'],
             ['command' => 'cancel', 'description' => 'Bekor qilish / Cancel / Отмена']]]);
-        if ($app = Telegram::webappUrl()) {
-            $tg->call('setChatMenuButton', ['menu_button' => ['type' => 'web_app', 'text' => 'Murojaat', 'web_app' => ['url' => $app]]]);
-            $this->info("Mini App: {$app}");
-        } else {
-            $this->warn('Mini App o\'chiq: APP_URL https:// emas.');
-        }
-        $this->info('Webhook o\'rnatildi: '.preg_replace('#/bot/.*#', '/bot/***', $url));
+        $this->info('Webhook o\'rnatildi: '.preg_replace('#/webhook/.*#', '/webhook/***', $url));
         $info = $tg->call('getWebhookInfo');
         if (! empty($info['last_error_message'])) {
             $this->warn('Oxirgi xato: '.$info['last_error_message']);

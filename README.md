@@ -1,62 +1,51 @@
-# Rahbariyatga murojaat — TTYSI
+# Rahbariyatga murojaat — TTYSI (Telegram bot, Laravel)
 
-Toshkent to'qimachilik va yengil sanoat instituti rahbariyatiga murojaatlar tizimi: **Telegram bot** + **Mini App (kichik sayt)**.
-Laravel 13 (PHP 8.3+), hammasi bitta loyihada. Sayt manzili: **https://surovnoma.ttysi.uz/tg/murojaat/**
+Toshkent to'qimachilik va yengil sanoat instituti rahbariyatiga murojaatlar Telegram bot orqali. Faqat **Laravel 13 (PHP 8.3+)** — Python yo'q,
+**nginx / veb-server sozlamalariga o'zgartirish kerak emas** (bot `getUpdates` rejimida o'zi Telegramga ulanadi).
 
 * Murojaatchi ism / status / telefonini kiritadi va rahbarni tanlaydi (rasmli kartochka, uz / ru / en).
-* Rahbar murojaatni o'z Telegramida oladi va shu yerning o'zida javob beradi (yoki Mini App'da — Telegram'ga o'xshash chat, real vaqtda).
-* Admin (va rahbar) uchun arxiv: yil → oy → kun → murojaat. Admin rahbar ism / lavozim / rasmini o'zgartira oladi.
-* Bot Telegram **webhook** orqali ishlaydi (alohida jarayon / Python kerak emas).
+* Rahbar murojaatni o'z Telegramida oladi va shu yerning o'zida javob beradi; yozishma davom etadi.
+* Admin (va rahbar) uchun arxiv: `/murojaatlar` — yil → oy → kun → murojaat.
+* Admin rahbar ism / lavozim / rasmini bot orqali o'zgartira oladi.
+* «Rektorga murojaat» veb-sahifasi bu loyihada **yo'q** — u alohida tizimda bo'ladi.
 
 ## Tuzilma
 
 | Joy | Vazifa |
 |---|---|
 | `app/Bot/BotHandler.php` | Bot mantiqi: menyu, forma, tasdiqlash, yozishma, arxiv, admin buyruqlari |
-| `app/Http/Controllers/ApiController.php` | Mini App API (+ real vaqt oqimi / SSE) |
-| `app/Http/Middleware/TelegramAuth.php` | Telegram `initData` imzosini har bir so'rovda tekshiradi |
 | `app/Services/` | Telegram API, murojaat yetkazish, rasm tayyorlash (GD), rahbar tahriri |
-| `resources/webapp/index.html` | Mini App (bitta sahifa, surovnoma.ttysi.uz dizayni) |
-| `resources/cards/` | Rahbar rasmlari (adminlar yuklagani `storage/app/photos` da) |
+| `app/Console/Commands/MurojaatPolling.php` | `php artisan murojaat:polling` — botni ishga tushiradi |
+| `app/Console/Commands/MurojaatWebhook.php` | Ixtiyoriy: webhook rejimi (HTTPS kerak) |
 | `database/data/leaders.json` | Boshlang'ich rahbarlar ro'yxati (uz / ru / en) |
+| `resources/cards/` | Rahbar rasmlari (adminlar yuklagani `storage/app/photos` da) |
 | `resources/i18n/bot.json` | Bot matnlari |
-| `deploy/` | nginx va supervisor namunalari |
 
-## O'rnatish (serverda)
+## O'rnatish
 
-Talab: PHP 8.3+ (`gd`, `exif`, `curl`, `mbstring`, `pdo_sqlite` yoki `pdo_mysql`), Composer, nginx + php-fpm, HTTPS.
+Talab: PHP 8.3+ (`gd`, `exif`, `curl`, `mbstring`, `pdo_sqlite` yoki `pdo_mysql`), Composer.
 
 ```bash
 git clone <repo> /var/www/murojaat && cd /var/www/murojaat
 composer install --no-dev --optimize-autoloader
 cp .env.example .env && php artisan key:generate
-```
-
-`.env` ni to'ldiring: `APP_URL` (HTTPS domen), `BOT_TOKEN`, `BOT_USERNAME`, `ADMIN_IDS`. Ma'lumotlar bazasi: standart SQLite
-(`touch database/database.sqlite`); MySQL kerak bo'lsa `DB_CONNECTION=mysql` va `DB_*` ni kiriting.
-
-```bash
+touch database/database.sqlite          # (MySQL kerak bo'lsa .env da DB_* ni kiriting)
 php artisan migrate --seed --force      # jadvallar + boshlang'ich rahbarlar
-sudo chown -R www-data:www-data storage bootstrap/cache database
 ```
 
-**nginx.** `deploy/nginx-murojaat.conf` dagi `location` blokini `surovnoma.ttysi.uz` ning mavjud `server { }` bloki ichiga qo'shing
-(yo'llar va php-fpm versiyasini moslang), keyin `sudo nginx -t && sudo systemctl reload nginx`. Faqat `/tg/murojaat` yo'li shu loyihaga
-yo'naladi — surovnoma saytining qolgan qismiga ta'sir qilmaydi.
+`.env` ni to'ldiring: `BOT_TOKEN`, `BOT_USERNAME`, `ADMIN_IDS` (Telegram ID lar, vergul bilan).
 
-**Navbat ishchisi** (albom — bir nechta rasm bitta murojaat bo'lishi uchun): `deploy/murojaat-queue.conf` ni Supervisor'ga qo'shing
-(yoki `php artisan queue:work` ni doimiy ishga tushiring). `.env` da `QUEUE_CONNECTION=database`.
-
-**Botni ulash** (bir marta, va `APP_URL` / token o'zgarganda):
+**Ishga tushirish:**
 
 ```bash
-php artisan murojaat:webhook
+php artisan murojaat:polling
 ```
 
-Bu webhook, `/start` buyrug'i va botdagi «Murojaat» menyu tugmasini (Mini App) o'rnatadi. @BotFather da ham: *Bot Settings → Configure Mini App*
-(yoki Menu Button) manzili — `https://surovnoma.ttysi.uz/tg/murojaat/`.
+Doimiy ishlashi uchun `deploy/murojaat-bot.conf` ni Supervisor'ga qo'shing (yoki `systemd` / `screen` / `nohup`). Eski Python botni **o'chiring** —
+bir token bilan ikkita bot bir vaqtda ishlamaydi.
 
-Eski Python botni **o'chiring** (bir token bilan ham getUpdates, ham webhook ishlamaydi).
+> Webhook kerak bo'lsa (ixtiyoriy): `.env` da `APP_URL=https://domen`, so'ng `php artisan murojaat:webhook`. Bunda loyiha veb-serverda xizmat qilishi va
+> `QUEUE_CONNECTION=database` bilan `php artisan queue:work` ishlab turishi kerak. Polling rejimiga qaytish: `php artisan murojaat:webhook --delete`.
 
 ## Rahbarlarni ulash
 
@@ -73,21 +62,13 @@ unga yo'llangan murojaatlar shu yerga keladi (ulanguncha kelgan murojaatlar saql
 | rasm / **fayl** + izoh `/setphoto <id>` | Rahbar rasmi (4:5 JPEG ga keltiriladi; sifat uchun «Fayl» sifatida yuboring) |
 | `/bind`, `/unbind`, `/ban`, `/unban`, `/stats`, `/murojaatlar` | Ulash, bloklash, statistika, arxiv |
 
-Xuddi shu tahrir Mini App'da ham bor: rahbar sahifasi → «✏️ Ma'lumotni tahrirlash» (faqat adminlarga).
-
 ## Mahalliy ishlab chiqish
 
 ```bash
 composer install && cp .env.example .env && php artisan key:generate
 touch database/database.sqlite && php artisan migrate --seed
-php artisan murojaat:polling      # bot (webhooksiz, getUpdates) — Ctrl+C bilan to'xtatiladi
-php artisan serve                  # Mini App uchun (Telegramda ochish uchun HTTPS tunnel kerak, masalan cloudflared)
-php artisan test                   # testlar (Telegram so'rovlari soxtalashtiriladi)
+php artisan murojaat:polling      # Ctrl+C bilan to'xtatiladi
+php artisan test                  # testlar (Telegram so'rovlari soxtalashtiriladi)
 ```
 
 `TEST_MODE=1` bo'lsa ro'yxatga «Test» rahbari qo'shiladi va birinchi adminga ulanadi — o'zingiz bilan o'zingiz sinab ko'rish uchun.
-
-## Eski (Python) ma'lumotlarni ko'chirish
-
-Eski `data/bot.sqlite3` jadvallari nomi va tuzilishi bilan farq qiladi. Murojaatlar tarixini ko'chirish kerak bo'lsa ayting — skript yoziladi.
-Yangi tizimda rahbarlarni `/leaders` havolalari orqali qaytadan ulash kerak.

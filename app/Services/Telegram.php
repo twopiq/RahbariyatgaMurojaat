@@ -79,14 +79,6 @@ class Telegram
         $this->quiet('answerCallbackQuery', array_filter(['callback_query_id' => $cbId, 'text' => $text]));
     }
 
-    /** Mini App to'liq manzili (HTTPS bo'lishi shart) yoki null */
-    public static function webappUrl(): ?string
-    {
-        $u = config('murojaat.webapp_url') ?: rtrim((string) config('app.url'), '/').'/'.config('murojaat.prefix');
-        $u = rtrim($u, '/').'/';
-        return str_starts_with($u, 'https://') ? $u : null;
-    }
-
     public static function webhookSecret(): string
     {
         return config('murojaat.webhook_secret') ?: substr(hash_hmac('sha256', 'webhook', (string) config('murojaat.bot_token')), 0, 32);

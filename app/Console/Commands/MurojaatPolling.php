@@ -10,7 +10,9 @@ use Illuminate\Console\Command;
 class MurojaatPolling extends Command
 {
     protected $signature = 'murojaat:polling';
-    protected $description = "Mahalliy sinov uchun: webhooksiz (getUpdates) rejimda botni ishga tushiradi. Serverda webhook ishlating.";
+    protected $description = "Botni ishga tushiradi (getUpdates). Webhook, nginx va HTTPS kerak emas — faqat internetga chiqish.";
+
+    private bool $stop = false;
 
     public function handle(Telegram $tg, BotHandler $bot): int
     {
@@ -18,12 +20,23 @@ class MurojaatPolling extends Command
             $this->error('BOT_TOKEN .env da yo\'q.');
             return self::FAILURE;
         }
+        if (function_exists('pcntl_async_signals')) {      // Ctrl+C / supervisor to'xtatganda tinch yakunlash
+            pcntl_async_signals(true);
+            foreach ([SIGINT, SIGTERM] as $sig) {
+                pcntl_signal($sig, fn () => $this->stop = true);
+            }
+        }
         Leader::syncDefaults();
-        $tg->call('deleteWebhook');
-        $this->info('Bot ishlayapti (to\'xtatish: Ctrl+C). Mini App uchun alohida: php artisan serve');
+        $tg->call('deleteWebhook');                          // webhook va getUpdates bir vaqtda ishlamaydi
+        $tg->quiet('setMyCommands', ['commands' => [
+            ['command' => 'start', 'description' => 'Boshlash / Start / Начать'],
+            ['command' => 'cancel', 'description' => 'Bekor qilish / Cancel / Отмена']]]);
+        $tg->quiet('setChatMenuButton', ['menu_button' => ['type' => 'commands']]);
+        $this->info('Bot ishlayapti (to\'xtatish: Ctrl+C).');
+
         $offset = 0;
         $useQueue = config('queue.default') !== 'sync';
-        while (true) {
+        while (! $this->stop) {
             try {
                 $updates = $tg->call('getUpdates', ['offset' => $offset, 'timeout' => 2, 'allowed_updates' => ['message', 'callback_query']]);
             } catch (\Throwable $e) {
@@ -40,9 +53,11 @@ class MurojaatPolling extends Command
                     report($e);
                 }
             }
-            if ($useQueue) {      // albom ishlovi (kechiktirilgan job lar)
+            if ($useQueue) {      // albom ishlovi (kechiktirilgan job lar) — alohida navbat ishchisi kerak emas
                 $this->callSilently('queue:work', ['--stop-when-empty' => true]);
             }
         }
+        $this->info('Bot to\'xtatildi.');
+        return self::SUCCESS;
     }
 }

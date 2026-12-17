@@ -92,9 +92,6 @@ class BotHandler
     {
         $b = fn ($k) => ['text' => I18n::t($lang, $k)];
         $rows = [[$b('m_new')], [$b('m_my'), $b('m_profile')], [$b('m_lang'), $b('m_about')]];
-        if (Telegram::webappUrl()) {
-            array_unshift($rows, [$b('m_app')]);
-        }
         return ['keyboard' => $rows, 'resize_keyboard' => true];
     }
 
@@ -181,13 +178,6 @@ class BotHandler
             if (in_array($text, I18n::variants('m_about'), true)) {
                 $this->clr($uid); $this->track($chat, $m['message_id']);
                 $this->scr($chat, I18n::t($lang, 'about'));
-                return;
-            }
-            if (in_array($text, I18n::variants('m_app'), true)) {
-                $this->clr($uid); $this->track($chat, $m['message_id']);
-                $url = Telegram::webappUrl();
-                $kb = $url ? Kb::inline([[['text' => I18n::t($lang, 'app_btn'), 'web_app' => ['url' => $url]]]]) : null;
-                $this->scr($chat, I18n::t($lang, $url ? 'app_text' : 'app_off'), $kb);
                 return;
             }
             if (in_array($text, I18n::variants('m_new'), true)) {

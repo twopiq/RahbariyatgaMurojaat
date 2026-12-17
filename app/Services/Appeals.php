@@ -167,24 +167,6 @@ class Appeals
         }
     }
 
-    /** Rahbar javobi (Mini App dan matn) -> murojaatchi. Xabar baribir saqlanadi. */
-    public function deliverLeaderText(Ticket $t, string $text): bool
-    {
-        $lang = TgUser::of($t->user_id)->lang ?: 'uz';
-        $ld = Leader::find($t->leader_id);
-        $head = I18n::t($lang, 'leader_answer', ['id' => $t->id, 'who' => self::h($ld?->short($lang))]);
-        $ok = false;
-        try {
-            $m = $this->tg->send($t->user_id, $head."\n\n".self::h($text), $this->replyKb($lang, $t));
-            $this->map($t->user_id, $m['message_id'], $t->id);
-            $ok = true;
-        } catch (TelegramError $e) {
-            Log::error("Foydalanuvchiga yetkazib bo'lmadi (ticket {$t->id}): ".$e->getMessage());
-        }
-        $this->addMsg($t, 'leader', null, null, $ok, $text);
-        return $ok;
-    }
-
     public function close(Ticket $t): void
     {
         $t->update(['closed' => true]);

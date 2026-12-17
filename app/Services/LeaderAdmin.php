@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\Leader;
 
-/** Adminlar rahbar ma'lumotlarini (ism, lavozim, rasm) o'zgartiradi — bot buyruqlari va Mini App shu yerdan foydalanadi. */
+/** Adminlar rahbar ma'lumotlarini (ism, lavozim, rasm) o'zgartiradi — bot buyruqlari shu yerdan foydalanadi. */
 class LeaderAdmin
 {
     private function find(string $id): Leader

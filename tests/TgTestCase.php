@@ -40,7 +40,7 @@ abstract class TgTestCase extends TestCase
 
     protected function hook(array $update)
     {
-        return $this->postJson('/tg/murojaat/bot/'.Telegram::webhookSecret(), $update);
+        return $this->postJson('/telegram/webhook/'.Telegram::webhookSecret(), $update);
     }
 
     protected function msg(int $uid, string $text, array $extra = []): array
