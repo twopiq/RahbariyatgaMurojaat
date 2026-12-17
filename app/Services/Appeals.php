@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Leader;
+use App\Models\Message;
+use App\Models\Ticket;
+use App\Models\TgUser;
+use App\Support\I18n;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/** Murojaatlar: yaratish, rahbarga / murojaatchiga yetkazish, yopish, ko'rish huquqlari. */
+class Appeals
+{
+    public function __construct(private Telegram $tg) {}
+
+    public static function h(?string $s): string
+    {
+        return htmlspecialchars((string) $s, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    public static function isAdmin(int $uid): bool
+    {
+        return in_array($uid, config('murojaat.admin_ids'), true);
+    }
+
+    /** Foydalanuvchi qaysi rahbar(lar) sifatida ulangan */
+    public static function leaderIds(int $uid): array
+    {
+        return Leader::where('tg_id', $uid)->pluck('id')->all();
+    }
+
+    /** Admin hammasini, rahbar faqat o'ziga yo'llanganlarni ko'radi; aks holda null */
+    public static function visible(int $uid): ?Builder
+    {
+        if (self::isAdmin($uid)) {
+            return Ticket::query();
+        }
+        $ids = self::leaderIds($uid);
+        return $ids ? Ticket::whereIn('leader_id', $ids) : null;
+    }
+
+    public function create(TgUser $u, string $leaderId, ?string $username): Ticket
+    {
+        return Ticket::create(['user_id' => $u->tg_id, 'leader_id' => $leaderId, 'name' => $u->full_name,
+            'status' => $u->status, 'phone' => $u->phone, 'username' => $username]);
+    }
+
+    public function recentCount(int $uid): int
+    {
+        return Ticket::where('user_id', $uid)->where('created_at', '>', now()->subHour())->count();
+    }
+
+    public function addMsg(Ticket $t, string $sender, ?int $chat, ?int $msg, bool $delivered = false, ?string $text = null, ?array $ids = null): Message
+    {
+        $m = Message::create(['ticket_id' => $t->id, 'sender' => $sender, 'src_chat' => $chat, 'src_msg' => $msg,
+            'delivered' => $delivered, 'text' => $text, 'ids' => ($ids && count($ids) > 1) ? implode(',', $ids) : null]);
+        $t->touch();
+        return $m;
+    }
+
+    public function map(int $chat, int $msgId, int $ticketId): void
+    {
+        DB::table('msg_map')->updateOrInsert(['chat_id' => $chat, 'message_id' => $msgId], ['ticket_id' => $ticketId]);
+    }
+
+    public function mapped(int $chat, int $msgId): ?int
+    {
+        return DB::table('msg_map')->where('chat_id', $chat)->where('message_id', $msgId)->value('ticket_id');
+    }
+
+    public function notifyAdmins(string $text): void
+    {
+        foreach (config('murojaat.admin_ids') as $a) {
+            $this->tg->quiet('sendMessage', ['chat_id' => $a, 'text' => $text, 'parse_mode' => 'HTML']);
+        }
+    }
+
+    public function leaderKb(int $tid, bool $closed = false): array
+    {
+        $row = [Kb::btn('↩️ Javob berish', "LR:$tid")];
+        if (! $closed) {
+            $row[] = Kb::btn('✅ Yopish', "LC:$tid");
+        }
+        return Kb::inline([$row]);
+    }
+
+    /** Murojaatchi xabarini rahbarga yetkazish. false -> rahbar ulanmagan / xato. */
+    public function deliverUserMsg(Message $m): bool
+    {
+        $t = $m->ticket;
+        $ld = Leader::find($t->leader_id);
+        if (! $ld || ! $ld->tg_id) {
+            return false;
+        }
+        $tg = (int) $ld->tg_id;
+        $first = Message::where('ticket_id', $t->id)->min('id') == $m->id;
+        if ($first) {
+            $uname = $t->username ? '@'.$t->username : '—';
+            $head = "📨 <b>Yangi murojaat #{$t->id}</b>\n🎯 ".self::h($ld->post_uz)."\n\n"
+                .'👤 <b>'.self::h($t->name)."</b>\n🏷 ".(I18n::status('uz')[$t->status] ?? $t->status)."\n"
+                .'📞 '.self::h($t->phone)."\n🔗 {$uname} · <a href=\"tg://user?id={$t->user_id}\">profil</a>";
+        } else {
+            $head = "💬 <b>#{$t->id}</b> · ".self::h($t->name).':';
+        }
+        $kb = $this->leaderKb($t->id, $t->closed);
+        try {
+            if ($m->text) {
+                $sent = [$this->tg->send($tg, $head."\n\n".self::h($m->text), $kb)];
+            } elseif ($m->ids) {
+                $h = $this->tg->send($tg, $head, $kb);
+                $sent = [$h, ...$this->tg->copyMany($tg, (int) $m->src_chat, $m->idList())];
+            } else {
+                $h = $this->tg->send($tg, $head);
+                $sent = [$h, $this->tg->copy($tg, (int) $m->src_chat, (int) $m->src_msg, $kb)];
+            }
+            foreach ($sent as $s) {
+                $this->map($tg, $s['message_id'], $t->id);
+            }
+            $m->update(['delivered' => true]);
+            return true;
+        } catch (TelegramError $e) {
+            Log::error("Rahbarga yetkazib bo'lmadi (ticket {$t->id}, {$ld->id} -> {$tg}): ".$e->getMessage());
+            return false;
+        }
+    }
+
+    public function flushPending(string $leaderId): array
+    {
+        $rows = Message::where('sender', 'user')->where('delivered', false)
+            ->whereHas('ticket', fn ($q) => $q->where('leader_id', $leaderId))->orderBy('id')->get();
+        $ok = 0;
+        foreach ($rows as $r) {
+            $ok += (int) $this->deliverUserMsg($r);
+        }
+        return [$ok, $rows->count()];
+    }
+
+    private function replyKb(string $lang, Ticket $t): ?array
+    {
+        return $t->closed ? null : Kb::inline([[Kb::btn(I18n::t($lang, 'reply_btn'), "UR:{$t->id}")]]);
+    }
+
+    /** Rahbar javobi (Telegramdan nusxa) -> murojaatchi */
+    public function deliverLeaderCopy(Ticket $t, int $srcChat, array $ids, ?string $text): bool
+    {
+        $lang = TgUser::of($t->user_id)->lang ?: 'uz';
+        $ld = Leader::find($t->leader_id);
+        $kb = $this->replyKb($lang, $t);
+        $head = I18n::t($lang, 'leader_answer', ['id' => $t->id, 'who' => self::h($ld?->short($lang))]);
+        try {
+            if (count($ids) > 1) {
+                $sent = [$this->tg->send($t->user_id, $head, $kb), ...$this->tg->copyMany($t->user_id, $srcChat, $ids)];
+            } else {
+                $sent = [$this->tg->send($t->user_id, $head), $this->tg->copy($t->user_id, $srcChat, $ids[0], $kb)];
+            }
+            foreach ($sent as $s) {
+                $this->map($t->user_id, $s['message_id'], $t->id);
+            }
+            $this->addMsg($t, 'leader', $srcChat, $ids[0], true, $text, $ids);
+            return true;
+        } catch (TelegramError $e) {
+            Log::error("Foydalanuvchiga yetkazib bo'lmadi (ticket {$t->id}): ".$e->getMessage());
+            return false;
+        }
+    }
+
+    /** Rahbar javobi (Mini App dan matn) -> murojaatchi. Xabar baribir saqlanadi. */
+    public function deliverLeaderText(Ticket $t, string $text): bool
+    {
+        $lang = TgUser::of($t->user_id)->lang ?: 'uz';
+        $ld = Leader::find($t->leader_id);
+        $head = I18n::t($lang, 'leader_answer', ['id' => $t->id, 'who' => self::h($ld?->short($lang))]);
+        $ok = false;
+        try {
+            $m = $this->tg->send($t->user_id, $head."\n\n".self::h($text), $this->replyKb($lang, $t));
+            $this->map($t->user_id, $m['message_id'], $t->id);
+            $ok = true;
+        } catch (TelegramError $e) {
+            Log::error("Foydalanuvchiga yetkazib bo'lmadi (ticket {$t->id}): ".$e->getMessage());
+        }
+        $this->addMsg($t, 'leader', null, null, $ok, $text);
+        return $ok;
+    }
+
+    public function close(Ticket $t): void
+    {
+        $t->update(['closed' => true]);
+        $lang = TgUser::of($t->user_id)->lang ?: 'uz';
+        try {
+            $this->tg->send($t->user_id, I18n::t($lang, 'ticket_closed_user', ['id' => $t->id]));
+        } catch (TelegramError $e) {
+        }
+    }
+
+    public function pendingWarning(Ticket $t, Leader $ld): void
+    {
+        $this->notifyAdmins("⚠️ Murojaat #{$t->id} — <b>".self::h($ld->name_uz).'</b> hali botga ulanmagan (yoki botni bloklagan). /leaders');
+    }
+
+    /** Vaqtni O'zbekiston (UTC+5) bo'yicha */
+    public static function local($carbon)
+    {
+        return $carbon->copy()->addHours(config('murojaat.tz_offset'));
+    }
+}
