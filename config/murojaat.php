@@ -23,6 +23,9 @@ return [
     'site_url' => env('RECTOR_SITE_URL', ''),
     'site_token' => env('RECTOR_SITE_TOKEN', ''),
 
+    // Botda eski «ekran» xabarlarini o'chirish (menyu, tanlovlar). 0 bo'lsa hech narsa o'chirilmaydi.
+    'clean_chat' => filter_var(env('CLEAN_CHAT', true), FILTER_VALIDATE_BOOLEAN),
+
     'max_text' => 3500,
     'max_per_hour' => 5,
     'tz_offset' => 5,          // O'zbekiston vaqti UTC+5 (arxiv sanalari uchun)

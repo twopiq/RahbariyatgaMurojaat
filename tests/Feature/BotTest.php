@@ -176,4 +176,29 @@ class BotTest extends TgTestCase
         $this->hook($this->msg(self::USER, 'kamilova'));
         $this->assertStringContainsString('Kamilova', $this->texts());
     }
+
+    public function test_start_never_deletes_users_message_and_new_screen_is_sent_before_old_is_deleted(): void
+    {
+        TgUser::of(self::USER)->update(['lang' => 'uz']);
+        $start = $this->msg(self::USER, '/start');
+        $this->hook($start);
+        $this->assertSame([], $this->sent('deleteMessage'), 'birinchi /start da hech narsa o\'chmaydi');
+        $first = $this->mid;                       // botning birinchi ekrani
+        $this->hook($this->msg(self::USER, '🏛 Rektorga murojaat'));
+        $deleted = array_column($this->sent('deleteMessage'), 'message_id');
+        $this->assertNotContains($start['message']['message_id'], $deleted, 'foydalanuvchi xabari o\'chirilmasin');
+        // tartib: yangi ekran yuborilgach eskisi o'chadi
+        $methods = Http::recorded()->map(fn ($p) => basename(parse_url($p[0]->url(), PHP_URL_PATH)))->values()->all();
+        $lastDelete = array_search('deleteMessage', array_reverse($methods, true));
+        $this->assertSame('sendMessage', $methods[$lastDelete - 1] ?? null);
+    }
+
+    public function test_clean_chat_can_be_switched_off(): void
+    {
+        config(['murojaat.clean_chat' => false]);
+        TgUser::of(self::USER)->update(['lang' => 'uz']);
+        $this->hook($this->msg(self::USER, '/start'));
+        $this->hook($this->msg(self::USER, '🏛 Rektorga murojaat'));
+        $this->assertSame([], $this->sent('deleteMessage'));
+    }
 }

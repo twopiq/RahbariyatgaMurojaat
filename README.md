@@ -114,3 +114,5 @@ php artisan test                  # testlar (Telegram so'rovlari soxtalashtirila
 ```
 
 `TEST_MODE=1` bo'lsa ro'yxatga «Test» rahbari qo'shiladi va birinchi adminga ulanadi — o'zingiz bilan o'zingiz sinab ko'rish uchun.
+
+**Chat tozaligi.** Bot faqat o'zining vaqtinchalik «ekran» xabarlarini (menyu, tanlovlar, savollar) yangisi chiqqach o'chiradi; yangisi AVVAL yuboriladi. Foydalanuvchi xabarlari (`/start`, forma javoblari, murojaat matni), «yuborildi» tasdig'i va rahbar javoblari hech qachon o'chirilmaydi. Butunlay o'chirmaslik uchun `.env` da `CLEAN_CHAT=0`.

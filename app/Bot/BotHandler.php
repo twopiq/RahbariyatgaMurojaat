@@ -62,31 +62,48 @@ class BotHandler
     private function lang(int $uid): string { return TgUser::of($uid)->lang ?: 'uz'; }
 
     // ------------------------------------------------------------ chatni toza saqlash
+    // Faqat BOTNING vaqtinchalik «ekran» xabarlari (menyu, tanlov, savollar) yangisi chiqqanda o'chadi.
+    // O'chmaydi: foydalanuvchining o'z xabarlari (/start, forma javoblari, murojaat matni), «yuborildi» tasdig'i,
+    // rahbar javoblari va xabarlar. Yangi xabar AVVAL yuboriladi, eskisi keyin o'chadi, chat hech qachon bo'sh qolmaydi.
     private function track(int $chat, int $id): void { DB::table('eph_messages')->insert(['chat_id' => $chat, 'message_id' => $id]); }
 
-    private function wipe(int $chat): void
+    /** Vaqtinchalik ekran xabarlari ro'yxatini olib, jadvaldan tozalaydi (o'chirishni chaqiruvchi o'zi qiladi). */
+    private function takeEph(int $chat): array
     {
         $ids = DB::table('eph_messages')->where('chat_id', $chat)->pluck('message_id')->all();
         DB::table('eph_messages')->where('chat_id', $chat)->delete();
+        return config('murojaat.clean_chat') ? $ids : [];
+    }
+
+    private function dropMessages(int $chat, array $ids): void
+    {
         foreach ($ids as $id) {
-            $this->tg->delete($chat, $id);
+            $this->tg->delete($chat, (int) $id);
         }
     }
 
-    /** Yangi "ekran": oldingilarini o'chiradi, yangisini yuboradi va belgilab qo'yadi. */
+    private function wipe(int $chat): void
+    {
+        $this->dropMessages($chat, $this->takeEph($chat));
+    }
+
+    /** Yangi "ekran": yangisini yuboradi va belgilaydi, so'ng oldingi ekranlarni o'chiradi. */
     private function scr(int $chat, string $text, ?array $kb = null): array
     {
-        $this->wipe($chat);
+        $old = $this->takeEph($chat);
         $m = $this->tg->send($chat, $text, $kb);
         $this->track($chat, $m['message_id']);
+        $this->dropMessages($chat, $old);
         return $m;
     }
 
-    /** Doimiy xabar: ekranlarni tozalaydi, o'zi qoladi. */
+    /** Doimiy xabar: o'zi qoladi, oldingi ekranlar o'chadi. */
     private function done(int $chat, string $text, ?array $kb = null): array
     {
-        $this->wipe($chat);
-        return $this->tg->send($chat, $text, $kb);
+        $old = $this->takeEph($chat);
+        $m = $this->tg->send($chat, $text, $kb);
+        $this->dropMessages($chat, $old);
+        return $m;
     }
 
     // ------------------------------------------------------------ klaviaturalar / matnlar
@@ -129,7 +146,7 @@ class BotHandler
     private function sendCard(int $chat, Leader $l, string $lang, array $kb): void
     {
         $caption = '<b>'.self::h($l->name($lang))."</b>\n".self::h($l->post($lang));
-        $this->wipe($chat);
+        $old = $this->takeEph($chat);
         $key = 'card_fid:'.$l->card;
         $p = ['chat_id' => $chat, 'caption' => $caption, 'parse_mode' => 'HTML', 'reply_markup' => $kb];
         $fid = Cache::get($key);
@@ -147,6 +164,7 @@ class BotHandler
             }
         }
         $this->track($chat, $m['message_id']);
+        $this->dropMessages($chat, $old);
     }
 
     // ------------------------------------------------------------ xabarlar
@@ -173,22 +191,22 @@ class BotHandler
 
         if ($text !== null) {      // asosiy menyu tugmalari holatni bekor qiladi
             if (in_array($text, I18n::variants('m_lang'), true)) {
-                $this->clr($uid); $this->track($chat, $m['message_id']);
+                $this->clr($uid);
                 $this->scr($chat, I18n::t('uz', 'choose_lang'), $this->langKb());
                 return;
             }
             if (in_array($text, I18n::variants('m_about'), true)) {
-                $this->clr($uid); $this->track($chat, $m['message_id']);
+                $this->clr($uid);
                 $this->scr($chat, I18n::t($lang, 'about'));
                 return;
             }
             if (in_array($text, I18n::variants('m_rector'), true)) {
-                $this->clr($uid); $this->track($chat, $m['message_id']);
+                $this->clr($uid);
                 $this->rectorPick($chat, $user, $lang);
                 return;
             }
             if (in_array($text, I18n::variants('m_new'), true)) {
-                $this->clr($uid); $this->track($chat, $m['message_id']);
+                $this->clr($uid);
                 $this->pick($chat, $user, $lang);
                 return;
             }
@@ -221,12 +239,12 @@ class BotHandler
         }
 
         if ($text !== null && in_array($text, I18n::variants('m_my'), true)) {
-            $this->clr($uid); $this->track($chat, $m['message_id']);
+            $this->clr($uid);
             $this->myAppeals($chat, $uid, $lang);
             return;
         }
         if ($text !== null && in_array($text, I18n::variants('m_profile'), true)) {
-            $this->clr($uid); $this->track($chat, $m['message_id']);
+            $this->clr($uid);
             $this->showProfile($chat, $uid, $lang);
             return;
         }
@@ -260,16 +278,16 @@ class BotHandler
             case 'start':
                 if (str_starts_with($args, 'lead_')) { $this->leadStart($chat, $uid, substr($args, 5)); return true; }
                 if (str_starts_with($args, 'web_')) { $this->webLink($chat, $user, substr($args, 4)); return true; }
-                $this->clr($uid); $this->track($chat, $m['message_id']);
+                $this->clr($uid);
                 if (! $user->lang) { $this->scr($chat, I18n::t('uz', 'choose_lang'), $this->langKb()); }
                 else { $this->scr($chat, I18n::t($lang, 'welcome'), $this->menuKb($lang)); }
                 return true;
             case 'cancel':
-                $this->clr($uid); $this->track($chat, $m['message_id']);
+                $this->clr($uid);
                 $this->scr($chat, I18n::t($lang, 'cancelled'), $this->menuKb($lang));
                 return true;
             case 'murojaatlar':
-                $this->clr($uid); $this->track($chat, $m['message_id']);
+                $this->clr($uid);
                 $this->archYears($chat, $uid);
                 return true;
         }
@@ -492,7 +510,6 @@ class BotHandler
     private function fName(array $m, TgUser $u, string $lang): void
     {
         $chat = (int) $m['chat']['id'];
-        $this->track($chat, $m['message_id']);
         $name = trim(preg_replace('/\s+/u', ' ', $m['text']));
         if (mb_strlen($name) < 3 || mb_strlen($name) > 80) {
             $this->scr($chat, I18n::t($lang, 'ask_name'));
@@ -509,7 +526,6 @@ class BotHandler
     private function fPhone(array $m, TgUser $u, string $lang, array $d): void
     {
         $chat = (int) $m['chat']['id'];
-        $this->track($chat, $m['message_id']);
         $c = $m['contact'] ?? null;
         $raw = $c ? ($c['phone_number'] ?? '') : ($m['text'] ?? '');
         if ($c && ! empty($c['user_id']) && $c['user_id'] != $u->tg_id) {
@@ -732,7 +748,7 @@ class BotHandler
             }
         }
         $day = Appeals::local($tk->created_at)->format('Y-m-d');
-        $this->wipe($chat);
+        $old = $this->takeEph($chat);
         foreach ($media as $r) {         // media avval yuboriladi, ekran xabari oxirida (tugma doim pastda)
             try {
                 $sent = $r->ids ? $this->tg->copyMany($chat, (int) $r->src_chat, $r->idList()) : [$this->tg->copy($chat, (int) $r->src_chat, (int) $r->src_msg)];
@@ -742,6 +758,7 @@ class BotHandler
         }
         $sm = $this->tg->send($chat, mb_substr($head.$body, 0, 3900), Kb::inline([[Kb::btn('⬅️ Orqaga', "A:t:$day")]]));
         $this->track($chat, $sm['message_id']);
+        $this->dropMessages($chat, $old);
     }
 
     // ------------------------------------------------------------ qidiruv / fallback
