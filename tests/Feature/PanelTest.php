@@ -215,4 +215,52 @@ class PanelTest extends TgTestCase
         $this->assertSame(1, AuditLog::where('action', 'survey.reveal')->count());
         $this->assertSame(2, AuditLog::where('action', 'survey.export')->count());
     }
+
+    private function lastCode(): string
+    {
+        $m = collect($this->sent('sendMessage'))->last();
+        preg_match('/<code>(\d{6})<\/code>/', json_encode($m, JSON_UNESCAPED_UNICODE) ?: '', $x);
+        preg_match('/(\d{6})/', $m['text'] ?? '', $y);
+        return $y[1] ?? ($x[1] ?? '');
+    }
+
+    public function test_admin_needs_telegram_code_after_password(): void
+    {
+        $this->admin->update(['tg_id' => 777001]);
+        $this->post('/panel/login', ['email' => 'admin@t.uz', 'password' => 'secret-pass-2'])->assertRedirect(route('panel.2fa'));
+        $this->assertGuest();
+        $this->get('/panel')->assertRedirect(route('panel.login'));
+        $code = $this->lastCode();
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $code);
+        $this->post('/panel/2fa', ['code' => $code === '000000' ? '111111' : '000000'])->assertSessionHasErrors('code');
+        $this->assertGuest();
+        $this->post('/panel/2fa', ['code' => $code])->assertRedirect(route('panel.index'));
+        $this->assertAuthenticatedAs($this->admin);
+        $this->assertTrue(AuditLog::where('action', '2fa.failed')->exists());
+    }
+
+    public function test_two_factor_locks_after_five_wrong_codes_and_admin_without_tg_is_blocked(): void
+    {
+        $this->admin->update(['tg_id' => 777001]);
+        $this->post('/panel/login', ['email' => 'admin@t.uz', 'password' => 'secret-pass-2']);
+        $code = $this->lastCode();
+        $bad = $code === '123456' ? '654321' : '123456';
+        for ($i = 0; $i < 5; $i++) { $this->post('/panel/2fa', ['code' => $bad]); }
+        $this->post('/panel/2fa', ['code' => $code])->assertRedirect(route('panel.login'));
+        $this->assertGuest();
+
+        $this->admin->update(['tg_id' => null]);
+        $this->post('/panel/login', ['email' => 'admin@t.uz', 'password' => 'secret-pass-2'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_moderator_can_opt_in_to_two_factor(): void
+    {
+        $this->actingAs($this->mod)->post('/panel/security/2fa', ['password' => 'wrong'])->assertSessionHasErrors('password');
+        $this->post('/panel/security/2fa', ['password' => 'secret-pass-1'])->assertSessionHas('ok');
+        $this->assertTrue($this->mod->fresh()->two_factor);
+        auth()->logout();
+        $this->post('/panel/login', ['email' => 'mod@t.uz', 'password' => 'secret-pass-1'])->assertRedirect(route('panel.2fa'));
+        $this->assertGuest();
+    }
 }

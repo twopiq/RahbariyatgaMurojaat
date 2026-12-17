@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PanelController;
+use App\Http\Controllers\TwoFactor;
 use App\Http\Controllers\PanelSurveyController;
 use App\Http\Controllers\RektorSite;
 use App\Http\Controllers\WebhookController;
@@ -24,8 +25,14 @@ Route::post('/status/{code}/comment', [RektorSite::class, 'comment'])->name('sit
 Route::prefix('panel')->group(function () {
     Route::get('login', [PanelController::class, 'loginForm'])->name('panel.login');
     Route::post('login', [PanelController::class, 'login'])->name('panel.login.post');
+    Route::get('2fa', [TwoFactor::class, 'form'])->name('panel.2fa');
+    Route::post('2fa', [TwoFactor::class, 'verify'])->name('panel.2fa.verify')->middleware('throttle:20,1');
+    Route::post('2fa/resend', [TwoFactor::class, 'resend'])->name('panel.2fa.resend')->middleware('throttle:6,1');
+    Route::post('2fa/cancel', [TwoFactor::class, 'cancel'])->name('panel.2fa.cancel');
     Route::middleware(['auth', 'role:admin,moderator'])->group(function () {
         Route::post('logout', [PanelController::class, 'logout'])->name('panel.logout');
+        Route::get('security', [TwoFactor::class, 'security'])->name('panel.security');
+        Route::post('security/2fa', [TwoFactor::class, 'toggle'])->name('panel.security.2fa');
         Route::get('/', [PanelController::class, 'index'])->name('panel.index');
         Route::get('tickets/{ticket}', [PanelController::class, 'show'])->name('panel.show');
         Route::post('tickets/{ticket}/reveal', [PanelController::class, 'reveal'])->name('panel.reveal');

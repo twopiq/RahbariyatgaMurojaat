@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'tg_id', 'active'])]
+#[Fillable(['name', 'email', 'password', 'role', 'tg_id', 'active', 'two_factor'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -28,12 +28,16 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'active' => 'boolean',
+            'two_factor' => 'boolean',
         ];
     }
 
     protected $attributes = ['role' => 'moderator', 'active' => true];
 
     public function isAdmin(): bool { return $this->role === 'admin'; }
+
+    /** Paroldan keyin Telegram kodi kerakmi: admin uchun majburiy, moderator xohlasa */
+    public function needsTwoFactor(): bool { return $this->isAdmin() || $this->two_factor; }
 
     public function isModerator(): bool { return $this->role === 'moderator'; }
 

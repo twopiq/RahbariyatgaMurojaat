@@ -78,7 +78,9 @@ Sayt matnlarida o'zbekcha yangi lotin alifbosi ishlatiladi: `ö`, `ğ`, `ş`, `�
 
 ```
 php8.4 artisan murojaat:user maslahatchi@ttysi.uz moderator --name="Familiya Ism" --tg=<telegram_id>
-php8.4 artisan murojaat:user admin@ttysi.uz admin --name="Admin"
+php8.4 artisan murojaat:user admin@ttysi.uz admin --name="Admin" --tg=<telegram_id>
+# Admin kirishida 2-bosqich majburiy: paroldan keyin botga 6 xonali kod keladi (5 daqiqa, 5 urinish).
+# Admin --tg siz kira olmaydi; avval botda /start bosilgan bo'lishi kerak. Moderator "Xavfsizlik" bo'limida o'zi yoqadi.
 ```
 
 - **Moderator** (maslahatchi, `--tg` leaders.tg_id bilan bir xil bo'lsa) o'ziga yo'llangan murojaatlarni to'liq ko'radi: qabul qiladi, javob yozadi (matn + fayl), ichki izoh qoldiradi, yopadi.

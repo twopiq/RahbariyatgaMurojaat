@@ -43,6 +43,12 @@ class PanelController extends Controller
             return back()->withInput($r->only('email'))->withErrors(['email' => "Email yoki parol noto'g'ri."]);
         }
         RateLimiter::clear($key);
+        $user = $r->user();
+        if ($user->needsTwoFactor()) {
+            // Parol to'g'ri, lekin ikkinchi bosqich tugamaguncha kirmaydi
+            Auth::logout();
+            return app(TwoFactor::class)->begin($r, $user);
+        }
         $r->session()->regenerate();
         AuditLog::log('login', $r->user());
         return redirect()->intended(route('panel.index'));
