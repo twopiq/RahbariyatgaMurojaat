@@ -14,7 +14,10 @@ class Telegram
             throw new TelegramError('BOT_TOKEN berilmagan (.env)');
         }
         $url = "https://api.telegram.org/bot{$token}/{$method}";
-        $req = Http::timeout(35);
+        $req = Http::timeout(35)->connectTimeout(15);
+        if (config('murojaat.tg_ipv4')) {
+            $req = $req->withOptions(['force_ip_resolve' => 'v4']);   // ba'zi serverlarda IPv6 ulanish osilib qoladi
+        }
         if ($files) {
             $form = [];
             foreach ($params as $k => $v) {

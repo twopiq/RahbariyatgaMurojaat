@@ -24,6 +24,8 @@ return [
     'site_token' => env('RECTOR_SITE_TOKEN', ''),
 
     // Botda eski «ekran» xabarlarini o'chirish (menyu, tanlovlar). 0 bo'lsa hech narsa o'chirilmaydi.
+    // Telegramga faqat IPv4 orqali ulanish (IPv6 yo'li yopiq serverlar uchun). O'chirish: TG_IPV4=0
+    'tg_ipv4' => filter_var(env('TG_IPV4', true), FILTER_VALIDATE_BOOLEAN),
     'clean_chat' => filter_var(env('CLEAN_CHAT', true), FILTER_VALIDATE_BOOLEAN),
 
     'max_text' => 3500,

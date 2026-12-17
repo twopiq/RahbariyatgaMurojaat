@@ -825,7 +825,7 @@ class BotHandler
         $fileId = $doc['file_id'] ?? end($m['photo'])['file_id'];
         try {
             $f = $this->tg->call('getFile', ['file_id' => $fileId]);
-            $bin = \Illuminate\Support\Facades\Http::timeout(60)->get('https://api.telegram.org/file/bot'.config('murojaat.bot_token').'/'.$f['file_path'])->body();
+            $bin = \Illuminate\Support\Facades\Http::timeout(60)->connectTimeout(15)->withOptions(config('murojaat.tg_ipv4') ? ['force_ip_resolve' => 'v4'] : [])->get('https://api.telegram.org/file/bot'.config('murojaat.bot_token').'/'.$f['file_path'])->body();
             $this->la->setPhoto($parts[1], $bin);
         } catch (EditError $e) {
             $this->tg->send($chat, '⚠️ Rasm qabul qilinmadi ('.$e->getMessage().'). JPG/PNG/WEBP, 8 MB gacha.');
