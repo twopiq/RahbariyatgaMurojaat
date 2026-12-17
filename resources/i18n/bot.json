@@ -68,7 +68,10 @@
    "kind": {
     "taklif": "💡 Taklif",
     "etiroz": "⚠️ E'tiroz"
-   }
+   },
+   "web_linked": "✅ Saytdan yuborgan murojaatingiz <b>#{id}</b> Telegramga ulandi. Rektor maslahatchisining javobi shu yerga keladi.",
+   "web_notfound": "❌ Murojaat topilmadi yoki havola eskirgan.",
+   "web_taken": "⚠️ Bu murojaat boshqa Telegram hisobiga ulangan."
   },
   "ru": {
    "choose_lang": "🌐 Tilni tanlang / Выберите язык / Choose language",
@@ -133,7 +136,10 @@
    "kind": {
     "taklif": "💡 Предложение",
     "etiroz": "⚠️ Возражение"
-   }
+   },
+   "web_linked": "✅ Ваше обращение <b>#{id}</b> с сайта подключено к Telegram. Ответ советника ректора придёт сюда.",
+   "web_notfound": "❌ Обращение не найдено или ссылка устарела.",
+   "web_taken": "⚠️ Это обращение уже подключено к другому аккаунту Telegram."
   },
   "en": {
    "choose_lang": "🌐 Tilni tanlang / Выберите язык / Choose language",
@@ -198,7 +204,10 @@
    "kind": {
     "taklif": "💡 Suggestion",
     "etiroz": "⚠️ Objection"
-   }
+   },
+   "web_linked": "✅ Your appeal <b>#{id}</b> from the website is now linked to Telegram. The Rector's advisor's reply will arrive here.",
+   "web_notfound": "❌ Appeal not found or the link has expired.",
+   "web_taken": "⚠️ This appeal is already linked to another Telegram account."
   }
  }
 }

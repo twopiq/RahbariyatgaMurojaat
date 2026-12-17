@@ -47,6 +47,18 @@ bir token bilan ikkita bot bir vaqtda ishlamaydi.
 > Webhook kerak bo'lsa (ixtiyoriy): `.env` da `APP_URL=https://domen`, so'ng `php artisan murojaat:webhook`. Bunda loyiha veb-serverda xizmat qilishi va
 > `QUEUE_CONNECTION=database` bilan `php artisan queue:work` ishlab turishi kerak. Polling rejimiga qaytish: `php artisan murojaat:webhook --delete`.
 
+## Rektorga murojaat (veb-sayt + bot)
+
+Domen ildizida (`/`) veb-sayt ishlaydi: til (uz, ўз, ru, en) → taklif yoki e'tiroz → kim ekani → matn, fayl → F.I.Sh. va telefon.
+Murojaat botdagi **Rektor maslahatchisiga** (`rektor_maslahatchi`) tushadi, u botda javob yozadi.
+Botda ham «🏛 Rektorga murojaat» tugmasi bor (xuddi shu maslahatchiga).
+
+- **Maslahatchini ulash:** admin `/leaders` yozadi, `rektor_maslahatchi` havolasini maslahatchi o'z Telegramida ochib Start bosadi (yoki `/bind rektor_maslahatchi <telegram_id>`).
+- **Javob:** sayt yuborilgach murojaat raqami (8 belgi) va «Telegramda javob olish» tugmasi chiqadi (`/start web_KOD`). Ulansa, javob botga keladi. Ulanmasa, maslahatchining **matnli** javobi `/status` sahifasida (raqam + telefon bo'yicha) ko'rinadi.
+- **Fayllar:** `storage/app/private/appeals/<id>/`; maslahatchiga Telegramda hujjat sifatida yuboriladi.
+- **Navbat:** sayt murojaatini `DeliverWebTicket` job yetkazadi; uni `murojaat:polling` bajaradi (alohida ishchi shart emas).
+- **Veb-server:** domenning hujjatlar ildizi (document root) loyihaning **`public/`** papkasiga qaratilishi shart. `.env`, `vendor/`, `storage/` internetga ochiq bo'lmasligi kerak.
+
 ## Rahbarlarni ulash
 
 Admin botda `/leaders` yozadi — har bir rahbar uchun ulanish havolasi chiqadi. Rahbar havolani o'z Telegramida ochib «Start» bosadi — shundan keyin

@@ -10,6 +10,7 @@ use App\Support\I18n;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 /** Murojaatlar: yaratish, rahbarga / murojaatchiga yetkazish, yopish, ko'rish huquqlari. */
 class Appeals
@@ -102,7 +103,8 @@ class Appeals
             $kind = $t->kind ? ' · '.(I18n::t('uz', 'kind')[$t->kind] ?? $t->kind) : '';
             $head = "📨 <b>Yangi murojaat #{$t->id}</b>{$kind}\n🎯 ".self::h($ld->post_uz)."\n\n"
                 .'👤 <b>'.self::h($t->name)."</b>\n🏷 ".(I18n::status('uz')[$t->status] ?? $t->status)."\n"
-                .'📞 '.self::h($t->phone)."\n🔗 {$uname} · <a href=\"tg://user?id={$t->user_id}\">profil</a>";
+                .'📞 '.self::h($t->phone)."\n".($t->isWeb() ? '🌐 sayt orqali'.($t->user_id ? " · <a href=\"tg://user?id={$t->user_id}\">Telegram</a>" : '')
+                    : "🔗 {$uname} · <a href=\"tg://user?id={$t->user_id}\">profil</a>");
         } else {
             $head = "💬 <b>#{$t->id}</b> · ".self::h($t->name).':';
         }
@@ -116,6 +118,15 @@ class Appeals
             } else {
                 $h = $this->tg->send($tg, $head);
                 $sent = [$h, $this->tg->copy($tg, (int) $m->src_chat, (int) $m->src_msg, $kb)];
+            }
+            if ($first && $t->isWeb()) {          // saytdan biriktirilgan fayllar
+                foreach ($t->files as $f) {
+                    if (! Storage::disk('local')->exists($f->path)) {
+                        continue;
+                    }
+                    $sent[] = $this->tg->call('sendDocument', ['chat_id' => $tg, 'caption' => "📎 #{$t->id} · ".$f->name],
+                        ['document' => [Storage::disk('local')->get($f->path), $f->name]]);
+                }
             }
             foreach ($sent as $s) {
                 $this->map($tg, $s['message_id'], $t->id);
@@ -147,6 +158,13 @@ class Appeals
     /** Rahbar javobi (Telegramdan nusxa) -> murojaatchi */
     public function deliverLeaderCopy(Ticket $t, int $srcChat, array $ids, ?string $text): bool
     {
+        if (! $t->user_id) {      // sayt orqali yuborgan, Telegramga ulanmagan: matnli javob saytdagi holat sahifasida ko'rinadi
+            if (trim((string) $text) === '') {
+                return false;
+            }
+            $this->addMsg($t, 'leader', $srcChat, $ids[0], false, $text, $ids);
+            return true;
+        }
         $lang = TgUser::of($t->user_id)->lang ?: 'uz';
         $ld = Leader::find($t->leader_id);
         $kb = $this->replyKb($lang, $t);
@@ -171,6 +189,9 @@ class Appeals
     public function close(Ticket $t): void
     {
         $t->update(['closed' => true]);
+        if (! $t->user_id) {
+            return;
+        }
         $lang = TgUser::of($t->user_id)->lang ?: 'uz';
         try {
             $this->tg->send($t->user_id, I18n::t($lang, 'ticket_closed_user', ['id' => $t->id]));

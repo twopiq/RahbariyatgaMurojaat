@@ -15,6 +15,16 @@ class Ticket extends Model
         return $this->hasMany(Message::class);
     }
 
+    public function files(): HasMany
+    {
+        return $this->hasMany(TicketFile::class);
+    }
+
+    public function isWeb(): bool
+    {
+        return $this->source === 'web';
+    }
+
     public function leader()
     {
         return $this->belongsTo(Leader::class, 'leader_id');

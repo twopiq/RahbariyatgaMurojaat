@@ -15,6 +15,7 @@ use App\Services\LeaderAdmin;
 use App\Services\Telegram;
 use App\Services\TelegramError;
 use App\Support\I18n;
+use App\Support\Site;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -258,6 +259,7 @@ class BotHandler
         switch ($cmd) {
             case 'start':
                 if (str_starts_with($args, 'lead_')) { $this->leadStart($chat, $uid, substr($args, 5)); return true; }
+                if (str_starts_with($args, 'web_')) { $this->webLink($chat, $user, substr($args, 4)); return true; }
                 $this->clr($uid); $this->track($chat, $m['message_id']);
                 if (! $user->lang) { $this->scr($chat, I18n::t('uz', 'choose_lang'), $this->langKb()); }
                 else { $this->scr($chat, I18n::t($lang, 'welcome'), $this->menuKb($lang)); }
@@ -419,6 +421,29 @@ class BotHandler
             ."Endi sizga yo'llangan murojaatlar shu yerga keladi. Murojaat ostidagi «↩️ Javob berish» tugmasini yoki xabarga reply qilib javob yozing.");
         [$ok, $n] = $this->ap->flushPending($ld->id);
         if ($n) { $this->tg->send($chat, "📬 Kutilayotgan murojaatlar: $ok/$n ta yetkazildi."); }
+    }
+
+    /** Saytdan yuborilgan murojaatni Telegramga ulash: /start web_KOD */
+    private function webLink(int $chat, TgUser $user, string $code): void
+    {
+        $lang = $user->lang ?: 'uz';
+        $tk = Ticket::where('source', 'web')->where('track_code', strtoupper(trim($code)))->first();
+        if (! $tk) { $this->tg->send($chat, I18n::t($lang, 'web_notfound'), $this->menuKb($lang)); return; }
+        if ($tk->user_id && (int) $tk->user_id !== $user->tg_id) { $this->tg->send($chat, I18n::t($lang, 'web_taken'), $this->menuKb($lang)); return; }
+        $upd = [];
+        if (! $user->lang) { $upd['lang'] = $lang = Site::botLang($tk->lang); }
+        if (! $user->complete()) { $upd += ['full_name' => $tk->name, 'status' => $tk->status, 'phone' => $tk->phone]; }
+        if ($upd) { $user->update($upd); }
+        $tk->update(['user_id' => $user->tg_id]);
+        $this->clr($user->tg_id);
+        $this->tg->send($chat, I18n::t($lang, 'web_linked', ['id' => $tk->id]), $this->menuKb($lang));
+        foreach (Message::where('ticket_id', $tk->id)->where('sender', 'leader')->where('delivered', false)->whereNotNull('text')->orderBy('id')->get() as $r) {
+            $kb = $tk->closed ? null : Kb::inline([[Kb::btn(I18n::t($lang, 'reply_btn'), "UR:{$tk->id}")]]);
+            $s = $this->tg->send($chat, I18n::t($lang, 'leader_answer', ['id' => $tk->id, 'who' => self::h(Leader::find($tk->leader_id)?->short($lang))])
+                ."\n\n".self::h($r->text), $kb);
+            $this->ap->map($chat, $s['message_id'], $tk->id);
+            $r->update(['delivered' => true]);
+        }
     }
 
     private function pick(int $chat, TgUser $u, string $lang): void
@@ -623,6 +648,11 @@ class BotHandler
     {
         $chat = (int) $m['chat']['id'];
         $ok = $this->ap->deliverLeaderCopy($tk, $chat, $ids, $m['text'] ?? null);
+        if (! $tk->user_id) {      // sayt orqali yuborgan, Telegramga ulanmagan murojaatchi
+            $this->done($chat, $ok ? "✅ Javob saqlandi: murojaatchi uni saytdagi holat sahifasida ko'radi (u Telegramga ulanmagan)."
+                : "⚠️ Murojaatchi Telegramga ulanmagan: faqat matnli javob yuborish mumkin (saytda ko'rinadi).");
+            return;
+        }
         $this->done($chat, $ok ? '✅ Yuborildi.' : "⚠️ Foydalanuvchiga yetkazib bo'lmadi (botni bloklagan bo'lishi mumkin).");
     }
 
