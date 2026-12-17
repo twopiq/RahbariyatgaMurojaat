@@ -79,5 +79,6 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:24px}
   @yield('content')
   <footer>{{ $t('inst') }}</footer>
 </div>
+@include('site._snow')
 </body>
 </html>
