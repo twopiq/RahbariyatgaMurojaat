@@ -56,7 +56,14 @@
   "back": "Orqaga",
   "new": "Yangi murojaat",
   "kind_suggest": "Taklif",
-  "kind_object": "E'tiroz"
+  "kind_object": "E'tiroz",
+  "comment_title": "Izoh yoki savol yozish",
+  "comment_ph": "Maslahatchiga qo'shimcha xabaringiz",
+  "comment_send": "Yuborish",
+  "comment_sent": "Xabaringiz maslahatchiga yuborildi.",
+  "closed_note": "Murojaat yopilgan. Yangi savol bo'lsa, yangi murojaat yuboring.",
+  "you": "Siz",
+  "reply_files": "Biriktirilgan fayllar"
  },
  "oz": {
   "name": "Ўзбекча",
@@ -115,7 +122,14 @@
   "back": "Орқага",
   "new": "Янги мурожаат",
   "kind_suggest": "Таклиф",
-  "kind_object": "Эътироз"
+  "kind_object": "Эътироз",
+  "comment_title": "Изоҳ ёки савол ёзиш",
+  "comment_ph": "Маслаҳатчига қўшимча хабарингиз",
+  "comment_send": "Юбориш",
+  "comment_sent": "Хабарингиз маслаҳатчига юборилди.",
+  "closed_note": "Мурожаат ёпилган. Янги савол бўлса, янги мурожаат юборинг.",
+  "you": "Сиз",
+  "reply_files": "Бириктирилган файллар"
  },
  "ru": {
   "name": "Русский",
@@ -174,7 +188,14 @@
   "back": "Назад",
   "new": "Новое обращение",
   "kind_suggest": "Предложение",
-  "kind_object": "Возражение"
+  "kind_object": "Возражение",
+  "comment_title": "Написать комментарий или вопрос",
+  "comment_ph": "Ваше дополнительное сообщение советнику",
+  "comment_send": "Отправить",
+  "comment_sent": "Ваше сообщение отправлено советнику.",
+  "closed_note": "Обращение закрыто. Если есть новый вопрос, отправьте новое обращение.",
+  "you": "Вы",
+  "reply_files": "Прикреплённые файлы"
  },
  "en": {
   "name": "English",
@@ -233,6 +254,13 @@
   "back": "Back",
   "new": "New appeal",
   "kind_suggest": "Suggestion",
-  "kind_object": "Objection"
+  "kind_object": "Objection",
+  "comment_title": "Write a comment or question",
+  "comment_ph": "Your additional message to the advisor",
+  "comment_send": "Send",
+  "comment_sent": "Your message was sent to the advisor.",
+  "closed_note": "This appeal is closed. For a new question, please send a new appeal.",
+  "you": "You",
+  "reply_files": "Attached files"
  }
 }

@@ -85,13 +85,23 @@ class Appeals
         }
     }
 
-    public function leaderKb(int $tid, bool $closed = false): array
+    /** Maslahatchi tugmalari: [Qabul qilish] (faqat yangi), [Javob berish] [Yopish], [Saytda ochish] (APP_URL https bo'lsa) */
+    public function leaderKb(int $tid, bool $closed = false, ?string $state = null): array
     {
+        $rows = [];
+        if (! $closed && $state === 'new') {
+            $rows[] = [Kb::btn('✅ Qabul qilish', "AC:$tid")];
+        }
         $row = [Kb::btn('↩️ Javob berish', "LR:$tid")];
         if (! $closed) {
             $row[] = Kb::btn('✅ Yopish', "LC:$tid");
         }
-        return Kb::inline([$row]);
+        $rows[] = $row;
+        $url = rtrim((string) config('app.url'), '/');
+        if (str_starts_with($url, 'https://') && ! str_contains($url, 'localhost')) {
+            $rows[] = [['text' => '🌐 Saytda ochish', 'url' => "$url/panel/tickets/$tid"]];
+        }
+        return Kb::inline($rows);
     }
 
     /** Murojaatchi xabarini rahbarga yetkazish. false -> rahbar ulanmagan / xato. */
@@ -114,7 +124,7 @@ class Appeals
         } else {
             $head = "💬 <b>#{$t->id}</b> · ".self::h($t->name).':';
         }
-        $kb = $this->leaderKb($t->id, $t->closed);
+        $kb = $this->leaderKb($t->id, $t->closed, $t->state);
         try {
             if ($m->text) {
                 $sent = [$this->tg->send($tg, $head."\n\n".self::h($m->text), $kb)];

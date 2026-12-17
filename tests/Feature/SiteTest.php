@@ -94,15 +94,38 @@ class SiteTest extends TgTestCase
         $t = Ticket::first();
 
         $this->post('/status', ['code' => $t->track_code, 'phone' => '+998900000000'])->assertSee("topilmadi");
-        $this->post('/status', ['code' => $t->track_code, 'phone' => '90 123 45 67'])->assertSee("Hozircha javob yo'q");
+        $this->post('/status', ['code' => $t->track_code, 'phone' => '90 123 45 67'])->assertRedirect("/status/{$t->track_code}");
+        $this->get("/status/{$t->track_code}")->assertSee("Hozircha javob yo'q");
 
         // maslahatchi javob yozadi (Telegramga ulanmagan murojaatchi -> sayt sahifasida ko'rinadi)
         $this->hook($this->cb(self::LEADER, 'LR:'.$t->id));
         $this->hook($this->msg(self::LEADER, 'Masala o\'rganiladi, 3 kunda hal qilinadi'));
         $this->assertSame([], $this->sent('copyMessage'));
         $this->assertStringContainsString('saytdagi holat sahifasida', $this->texts());
-        $this->post('/status', ['code' => strtolower($t->track_code), 'phone' => '+998901234567'])
+        $this->post('/status', ['code' => strtolower($t->track_code), 'phone' => '+998901234567'])->assertRedirect();
+        $this->get("/status/{$t->track_code}")
             ->assertSee('3 kunda hal qilinadi')->assertSee('start=web_'.$t->track_code, false);
+    }
+
+    public function test_status_detail_needs_session_and_comment_reaches_advisor(): void
+    {
+        $this->post('/', $this->payload());
+        $t = Ticket::first();
+        // kod + telefon tasdiqlanmagan sessiya: kirish yo'q
+        $this->get("/status/{$t->track_code}")->assertRedirect('/status');
+        $this->post("/status/{$t->track_code}/comment", ['comment' => 'salom'])->assertRedirect('/status');
+
+        $this->post('/status', ['code' => $t->track_code, 'phone' => '+998901234567'])->assertRedirect();
+        $this->hook($this->cb(self::LEADER, 'AC:'.$t->id));
+        $this->assertSame('accepted', $t->fresh()->state);
+        $this->post("/status/{$t->track_code}/comment", ['comment' => 'Qo\'shimcha: hujjat tayyor'])->assertRedirect();
+        $this->get("/status/{$t->track_code}")->assertSee('hujjat tayyor');
+        $this->assertSame(2, Message::where('ticket_id', $t->id)->where('sender', 'user')->count());
+
+        // yopilgan murojaatga izoh yozib bo'lmaydi
+        $t->update(['closed' => true]);
+        $this->post("/status/{$t->track_code}/comment", ['comment' => 'yana savol'])->assertSessionHasErrors('comment');
+        $this->assertSame(2, Message::where('ticket_id', $t->id)->where('sender', 'user')->count());
     }
 
     public function test_advisor_media_reply_to_unlinked_web_user_is_refused(): void

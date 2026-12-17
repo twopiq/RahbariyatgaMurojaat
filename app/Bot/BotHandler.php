@@ -399,12 +399,22 @@ class BotHandler
             $this->clr($uid);
             $this->setSt($uid, 'reply.leader', ['ticket' => $tk->id]);
             $this->scr($chat, "✍️ <b>#{$tk->id}</b> — javobingizni yozing (matn, rasm, fayl, ovoz).\nBekor qilish: /cancel");
+        } elseif (str_starts_with($data, 'AC:')) {
+            $tk = Ticket::find((int) substr($data, 3));
+            if (! $tk || ! in_array($tk->leader_id, Appeals::leaderIds($uid), true)) { return; }
+            // "birinchi bosgan yutadi": faqat hali yangi murojaat qabul qilinadi (atomik)
+            $staff = \App\Models\User::where('tg_id', $uid)->first();
+            $n = Ticket::whereKey($tk->id)->where('state', 'new')->update(['state' => 'accepted', 'assigned_to' => $staff?->id, 'accepted_at' => now(), 'updated_at' => now()]);
+            $tk->refresh();
+            $this->tg->quiet('editMessageReplyMarkup', ['chat_id' => $chat, 'message_id' => $msg['message_id'],
+                'reply_markup' => $this->ap->leaderKb($tk->id, $tk->closed, $tk->state)]);
+            $this->tg->send($chat, $n ? "✅ #{$tk->id} qabul qilindi." : "ℹ️ #{$tk->id} allaqachon qabul qilingan.");
         } elseif (str_starts_with($data, 'LC:')) {
             $tk = Ticket::find((int) substr($data, 3));
             if (! $tk || ! in_array($tk->leader_id, Appeals::leaderIds($uid), true)) { return; }
             $this->ap->close($tk);
             $this->tg->quiet('editMessageReplyMarkup', ['chat_id' => $chat, 'message_id' => $msg['message_id'],
-                'reply_markup' => $this->ap->leaderKb($tk->id, true)]);
+                'reply_markup' => $this->ap->leaderKb($tk->id, true, 'closed')]);
             $this->tg->send($chat, "✅ #{$tk->id} yopildi.");
         } elseif (str_starts_with($data, 'A:')) {
             $this->archCb($chat, $uid, $data);

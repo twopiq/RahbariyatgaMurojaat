@@ -13,6 +13,9 @@ Route::get('/', [RektorSite::class, 'index'])->name('site.index');
 Route::post('/', [RektorSite::class, 'submit'])->name('site.submit');
 Route::get('/done/{code}', [RektorSite::class, 'done'])->name('site.done');
 Route::match(['get', 'post'], '/status', [RektorSite::class, 'status'])->name('site.status');
+Route::get('/status/file/{file}', [RektorSite::class, 'file'])->middleware('signed')->name('site.file');
+Route::get('/status/{code}', [RektorSite::class, 'statusShow'])->name('site.status.show');
+Route::post('/status/{code}/comment', [RektorSite::class, 'comment'])->name('site.comment');
 
 // Veb-panel (admin / moderator). Hudud cheklovidan tashqarida, faqat login bilan.
 Route::prefix('panel')->group(function () {

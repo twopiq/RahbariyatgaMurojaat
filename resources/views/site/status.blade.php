@@ -20,14 +20,29 @@
     </div>
     <div class="hint">{{ $t('sent_at') }}: {{ \App\Services\Appeals::local($ticket->created_at)->format('d.m.Y H:i') }} · {{ $t($ticket->kind === 'etiroz' ? 'kind_object' : 'kind_suggest') }}</div>
 
-    @if ($first)<div class="msg"><b>{{ $t('your_text') }}</b>{{ $first->text }}</div>@endif
-
-    <div class="lbl">{{ $t('replies') }}</div>
-    @forelse ($replies as $r)
-      <div class="msg"><b>{{ $t('from_advisor') }} · {{ \App\Services\Appeals::local($r->created_at)->format('d.m.Y H:i') }}</b>{{ $r->text }}</div>
+    @forelse ($thread as $m)
+      @php($mine = $m->sender === 'user')
+      <div class="msg" @if (! $mine) style="background:#eef5fc;border-color:#cfe1f3" @endif>
+        <b>{{ $mine ? $t('you') : $t('from_advisor') }} · {{ \App\Services\Appeals::local($m->created_at)->format('d.m.Y H:i') }}</b>{{ $m->text }}
+        @foreach ($files[$m->id] ?? [] as $f)<div style="margin-top:6px"><a href="{{ $f['url'] }}">📎 {{ $f['name'] }}</a></div>@endforeach
+      </div>
     @empty
-      <div class="hint">{{ $t('no_replies') }}</div>
     @endforelse
+    @if ($thread->where('sender', 'leader')->isEmpty())<div class="hint" style="margin-top:12px">{{ $t('no_replies') }}</div>@endif
+
+    @if (session('sent'))<div class="msg" style="border-color:#bbf7d0;background:#f0fdf4;color:var(--ok)">{{ session('sent') }}</div>@endif
+
+    @if ($ticket->closed)
+      <div class="hint" style="margin-top:14px">{{ $t('closed_note') }}</div>
+    @else
+      <form method="post" action="{{ route('site.comment', $ticket->track_code) }}">
+        @csrf
+        <div class="lbl">{{ $t('comment_title') }}</div>
+        @if ($errors->has('comment'))<div class="err">{{ $errors->first('comment') }}</div>@endif
+        <textarea name="comment" style="min-height:90px" maxlength="3500" placeholder="{{ $t('comment_ph') }}" required></textarea>
+        <button class="btn" type="submit">{{ $t('comment_send') }}</button>
+      </form>
+    @endif
 
     @if ($tgLink)
       <a class="btn tg" href="{{ $tgLink }}" rel="noopener">{{ $t('tg_btn') }}</a>

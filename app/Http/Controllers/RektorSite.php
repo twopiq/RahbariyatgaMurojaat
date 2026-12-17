@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\DeliverWebTicket;
 use App\Models\Applicant;
 use App\Models\Leader;
+use App\Models\Message;
 use App\Models\Ticket;
 use App\Models\TicketFile;
 use App\Services\Appeals;
@@ -12,6 +13,8 @@ use App\Support\Site;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -136,7 +139,7 @@ class RektorSite extends Controller
         return $this->view('done', $lang, ['ticket' => $t, 'tgLink' => $bot ? "https://t.me/$bot?start=web_$code" : null]);
     }
 
-    public function status(Request $r): View
+    public function status(Request $r): View|RedirectResponse
     {
         $lang = $this->lang($r) ?? 'uz';
         if (! $r->isMethod('post')) {
@@ -153,11 +156,62 @@ class RektorSite extends Controller
         if (! $t) {
             return $this->view('status', $lang, ['ticket' => null, 'error' => Site::t($lang, 'status_none'), 'code' => $code]);
         }
+        $r->session()->put("status_ok.{$t->track_code}", time() + 1800);      // kod + telefon to'g'ri: 30 daqiqa kirish
+        return redirect()->route('site.status.show', $t->track_code);
+    }
+
+    private function granted(Request $r, string $code): ?Ticket
+    {
+        $code = strtoupper($code);
+        if ((int) $r->session()->get("status_ok.$code", 0) < time()) {
+            return null;
+        }
+        return Ticket::where('track_code', $code)->where('source', 'web')->first();
+    }
+
+    public function statusShow(Request $r, string $code): View|RedirectResponse
+    {
+        $lang = $this->lang($r) ?? 'uz';
+        $t = $this->granted($r, $code);
+        if (! $t) {
+            return redirect()->route('site.status');
+        }
         $bot = config('murojaat.bot_username');
-        return $this->view('status', $lang, ['ticket' => $t, 'error' => null, 'code' => $code,
-            'replies' => $t->messages()->where('sender', 'leader')->whereNotNull('text')->orderBy('id')->get(),
-            'first' => $t->messages()->where('sender', 'user')->orderBy('id')->first(),
+        $thread = $t->messages()->whereNotNull('text')->orderBy('id')->get();
+        $files = $t->files()->whereNotNull('message_id')->get()->groupBy('message_id')
+            ->map(fn ($g) => $g->map(fn ($f) => ['name' => $f->name, 'url' => URL::temporarySignedRoute('site.file', now()->addMinutes(30), ['file' => $f->id])]));
+        return $this->view('status', $lang, ['ticket' => $t, 'error' => null, 'code' => $t->track_code, 'thread' => $thread, 'files' => $files,
             'tgLink' => ($bot && ! $t->user_id) ? "https://t.me/$bot?start=web_{$t->track_code}" : null]);
+    }
+
+    /** Murojaatchi izoh / savol yozadi: maslahatchiga botda yetkaziladi */
+    public function comment(Request $r, string $code, Appeals $ap): RedirectResponse
+    {
+        $lang = $this->lang($r) ?? 'uz';
+        $t = $this->granted($r, $code);
+        if (! $t) {
+            return redirect()->route('site.status');
+        }
+        $key = 'rector-comment:'.$r->ip();
+        if ($t->closed || RateLimiter::tooManyAttempts($key, 20)) {
+            return back()->withErrors(['comment' => Site::t($lang, $t->closed ? 'closed_note' : 'err_limit')]);
+        }
+        $text = trim((string) $r->input('comment'));
+        if (mb_strlen($text) < 2 || mb_strlen($text) > (int) config('murojaat.max_text')) {
+            return back()->withErrors(['comment' => Site::t($lang, 'err_long')]);
+        }
+        RateLimiter::hit($key, 3600);
+        $ap->addMsg($t, 'user', null, null, false, $text);
+        DeliverWebTicket::dispatch($t->id);
+        return back()->with('sent', Site::t($lang, 'comment_sent'));
+    }
+
+    /** Moderator javobiga biriktirilgan fayl (imzolangan, vaqtinchalik havola) */
+    public function file(Request $r, TicketFile $file)
+    {
+        $m = $file->message_id ? Message::find($file->message_id) : null;
+        abort_unless($m && $m->sender === 'leader' && Storage::disk('local')->exists($file->path), 404);
+        return Storage::disk('local')->download($file->path, $file->name);
     }
 
     private function newCode(): string
