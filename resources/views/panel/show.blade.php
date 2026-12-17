@@ -1,10 +1,10 @@
 @extends('panel.layout')
 @section('title', 'Murojaat #'.$t->id)
+@section('top')<span class="badge {{ $t->state }}">{{ \App\Http\Controllers\PanelController::STATE_LABEL[$t->state] ?? $t->state }}</span>@endsection
 @section('content')
 @php($L = \App\Http\Controllers\PanelController::STATE_LABEL)
 @php($K = \App\Http\Controllers\PanelController::KIND_LABEL)
-<p><a href="{{ route('panel.index') }}">← Ro'yxat</a></p>
-<h1>Murojaat #{{ $t->id }} <span class="badge {{ $t->state }}">{{ $L[$t->state] ?? $t->state }}</span></h1>
+<p style="margin:0 0 12px"><a href="{{ route('panel.index') }}">← Murojaatlar ro'yxati</a></p>
 @if (session('ok'))<div class="flash">{{ session('ok') }}</div>@endif
 @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 
@@ -31,17 +31,19 @@
 @else
   <div class="card">
     <h2>Yozishma</h2>
+    <div class="msgs">
     @foreach ($messages as $m)
       <div class="msg {{ $m->sender === 'leader' ? 'leader' : '' }}">
         <small>{{ $m->sender === 'leader' ? 'Moderator' : 'Murojaatchi' }} · {{ \App\Services\Appeals::local($m->created_at)->format('d.m.Y H:i') }}{{ $m->sender === 'user' && ! $m->delivered ? ' · ⚠️ Telegramga yetkazilmagan' : '' }}</small>
         @if ($m->text){{ $m->text }}@else<span class="muted">📎 (Telegramdagi fayl / rasm / ovoz: botda ko'ring)</span>@endif
-        @foreach ($files[$m->id] ?? [] as $f)<div><a href="{{ route('panel.file', $f) }}">📎 {{ $f->name }}</a> <span class="muted">({{ round($f->size / 1024) }} KB)</span></div>@endforeach
+        @foreach ($files[$m->id] ?? [] as $f)<div><a class="file" href="{{ route('panel.file', $f) }}">📎 {{ $f->name }} · {{ round($f->size / 1024) }} KB</a></div>@endforeach
       </div>
     @endforeach
     @if (isset($files[0]))
-      <div class="msg"><small>Murojaatchi biriktirgan fayllar</small>
-      @foreach ($files[0] as $f)<div><a href="{{ route('panel.file', $f) }}">📎 {{ $f->name }}</a> <span class="muted">({{ round($f->size / 1024) }} KB)</span></div>@endforeach</div>
+      <div class="msg plain"><small>Murojaatchi biriktirgan fayllar</small>
+      @foreach ($files[0] as $f)<div><a class="file" href="{{ route('panel.file', $f) }}">📎 {{ $f->name }} · {{ round($f->size / 1024) }} KB</a></div>@endforeach</div>
     @endif
+    </div>
   </div>
 
   <div class="card">
@@ -61,9 +63,9 @@
     @endunless
   </div>
 
-  <div class="card">
+  <div class="card internal">
     <h2>Ichki izohlar <span class="muted" style="font-weight:400">(murojaatchiga ko'rinmaydi)</span></h2>
-    @forelse ($t->notes as $n)<div class="msg"><small>{{ $n->user?->name }} · {{ \App\Services\Appeals::local($n->created_at)->format('d.m.Y H:i') }}</small>{{ $n->body }}</div>@empty<div class="muted">Izoh yo'q.</div>@endforelse
+    @forelse ($t->notes as $n)<div class="msg plain" style="margin-top:8px"><small>{{ $n->user?->name }} · {{ \App\Services\Appeals::local($n->created_at)->format('d.m.Y H:i') }}</small>{{ $n->body }}</div>@empty<div class="muted">Izoh yo'q.</div>@endforelse
     <form method="post" action="{{ route('panel.note', $t) }}" style="margin-top:10px">@csrf
       <textarea name="body" style="min-height:70px" placeholder="Ichki izoh" required></textarea>
       <div class="row"><button class="btn gray">Izoh qo'shish</button></div>

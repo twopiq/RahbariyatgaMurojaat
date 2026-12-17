@@ -1,9 +1,10 @@
 @extends('panel.layout')
+@section('title', $s->titleIn('uz'))
+@section('top')<span class="badge {{ $s->active ? 'on' : '' }}">{{ $s->active ? 'Faol' : 'Nofaol' }}</span>@endsection
 @section('content')
 @php($aud = ['staff' => 'Xodimlar va professor-o‘qituvchilar', 'student' => 'Talaba', 'parent' => 'Ota-ona'])
 @php($ln = ['uz' => 'O‘zbekcha (yangi lotin)', 'oz' => 'Ўзбекча', 'ru' => 'Русский', 'en' => 'English'])
 <p><a href="{{ route('panel.surveys') }}">← So‘rovnomalar</a></p>
-<h1>{{ $s->titleIn('uz') }} <span class="badge {{ $s->active ? 'closed' : '' }}">{{ $s->active ? 'Faol' : 'Nofaol' }}</span></h1>
 @if (session('ok'))<div class="flash">{{ session('ok') }}</div>@endif
 @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 
@@ -36,13 +37,13 @@
       @foreach ($q->options as $oi => $o)
         @php($n = $st['count'][$oi] ?? 0)@php($pc = $st['answered'] ? round($n * 100 / $st['answered']) : 0)
         <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
-          <div style="flex:1;position:relative;background:#eef2f8;border-radius:6px;overflow:hidden"><div style="width:{{ $pc }}%;background:#bcd3ea;height:100%;position:absolute"></div><span style="position:relative;padding:3px 8px;display:block">{{ $q->optionIn($oi, 'uz') }}</span></div>
+          <div style="flex:1;position:relative;background:#f2f3f3;border-radius:6px;overflow:hidden"><div style="width:{{ $pc }}%;background:var(--soft);height:100%;position:absolute"></div><span style="position:relative;padding:3px 8px;display:block">{{ $q->optionIn($oi, 'uz') }}</span></div>
           <b style="min-width:70px;text-align:right">{{ $n }} · {{ $pc }}%</b>
         </div>
       @endforeach
       @if ($st['other'])
         <details style="margin-top:6px"><summary class="muted">Boshqa ({{ count($st['other']) }})</summary>
-          @foreach ($st['other'] as $x)<div class="msg">{{ $x }}</div>@endforeach
+          @foreach ($st['other'] as $x)<div class="msg plain" style="margin-top:6px">{{ $x }}</div>@endforeach
         </details>
       @endif
     </div>

@@ -3,7 +3,6 @@
 @section('content')
 @php($L = \App\Http\Controllers\PanelController::STATE_LABEL)
 @php($K = \App\Http\Controllers\PanelController::KIND_LABEL)
-<h1>Murojaatlar</h1>
 @if ($undelivered)<div class="warn">⚠️ Telegramga yetkazilmagan xabarlar: <b>{{ $undelivered }}</b>. Bot ishlayaptimi va maslahatchi ulanganmi, tekshiring.</div>@endif
 
 <div class="tabs">
@@ -22,7 +21,7 @@
   <button class="btn">Qidirish</button>
 </form>
 
-<div class="card" style="padding:4px 10px">
+<div class="card flush">
 <table>
   <tr><th>#</th><th>Tur</th><th>Holat</th><th>Murojaatchi</th><th>Toifa</th><th>Manba</th><th>Sana</th></tr>
   @forelse ($tickets as $t)

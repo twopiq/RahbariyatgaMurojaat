@@ -1,10 +1,10 @@
 @extends('panel.layout')
+@section('title', 'So‘rovnomalar')
 @section('content')
-<h1>So‘rovnomalar</h1>
 @if (session('ok'))<div class="flash">{{ session('ok') }}</div>@endif
 @if ($errors->any())<div class="err">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 @php($aud = ['staff' => 'Xodimlar va professor-o‘qituvchilar', 'student' => 'Talaba', 'parent' => 'Ota-ona'])
-<div class="card" style="padding:4px 10px">
+<div class="card flush">
 <table>
   <tr><th>#</th><th>Kim uchun</th><th>Nomi</th><th>Savollar</th><th>Javoblar</th><th>Anonim</th><th>Holat</th></tr>
   @foreach ($surveys as $s)
@@ -15,7 +15,7 @@
       <td>{{ $s->questions_count }}</td>
       <td>{{ $s->responses_count }}</td>
       <td>{{ $s->anonymous ? 'Ha' : 'Yo‘q' }}</td>
-      <td><span class="badge {{ $s->active ? 'closed' : '' }}">{{ $s->active ? 'Faol' : 'Nofaol' }}</span></td>
+      <td><span class="badge {{ $s->active ? 'on' : '' }}">{{ $s->active ? 'Faol' : 'Nofaol' }}</span></td>
     </tr>
   @endforeach
 </table>
@@ -23,7 +23,7 @@
 <div class="card">
   <h2>Yangi so‘rovnoma</h2>
   <form method="post" action="{{ route('panel.surveys.store') }}">@csrf
-    <select name="audience" style="margin-bottom:8px;padding:8px;border:1px solid var(--line);border-radius:8px">
+    <select name="audience" style="margin-bottom:8px">
       @foreach ($aud as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach
     </select>
     <input type="text" name="title[uz]" placeholder="Nomi (o‘zbekcha)" required>

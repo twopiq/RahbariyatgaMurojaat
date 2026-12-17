@@ -1,6 +1,6 @@
 <form method="post" action="{{ $action }}" style="margin-top:8px">@csrf
   <label>Turi:
-    <select name="type" style="padding:6px;border:1px solid var(--line);border-radius:8px">
+    <select name="type">
       <option value="multi" {{ ($q?->type ?? 'multi') === 'multi' ? 'selected' : '' }}>Bir nechta javob</option>
       <option value="single" {{ ($q?->type) === 'single' ? 'selected' : '' }}>Bitta javob</option>
     </select>
