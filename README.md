@@ -59,6 +59,19 @@ Botda ham «🏛 Rektorga murojaat» tugmasi bor (xuddi shu maslahatchiga).
 - **Navbat:** sayt murojaatini `DeliverWebTicket` job yetkazadi; uni `murojaat:polling` bajaradi (alohida ishchi shart emas).
 - **Veb-server:** domenning hujjatlar ildizi (document root) loyihaning **`public/`** papkasiga qaratilishi shart. `.env`, `vendor/`, `storage/` internetga ochiq bo'lmasligi kerak.
 
+## So'rovnomalar
+
+Saytdagi «So'rovnoma» bo'limi: murojaatchi kim ekanligini (xodim / talaba / ota-ona) tanlaydi, shu toifa uchun **faol** so'rovnoma chiqadi (bir yoki bir nechta javobli savollar, «Boshqa» varianti, progress, majburiy F.I.Ş. + telefon). Dastlabki uchta so'rovnoma (har biri 5 savol) migratsiya bilan yuklanadi (`database/data/surveys.json`).
+
+Admin panelda **«So'rovnomalar»** (`/panel/surveys`, faqat admin):
+- so'rovnoma yaratish, savol/variant qo'shish va tahrirlash (uz, oz, ru, en; tarjima bo'sh bo'lsa o'zbekcha ko'rinadi);
+- **Anonim** tugmasi har so'rovnoma uchun alohida: yoqilsa ism va telefon so'ralmaydi va saqlanmaydi;
+- natijalar (variantlar bo'yicha son va foiz, «Boshqa» matnlari), CSV yuklab olish;
+- javob beruvchi shaxsi yashirin; ochish uchun sabab yoziladi (30 daqiqa, audit jurnaliga tushadi);
+- javoblar kelgach savol turi va o'zbekcha variantlarni o'zgartirib bo'lmaydi (natijalar buzilmasligi uchun).
+
+Sayt matnlarida o'zbekcha yangi lotin alifbosi ishlatiladi: `ö`, `ğ`, `ş`, `ç`, `’` (namuna sayt bilan bir xil).
+
 ## Veb-panel (admin / moderator)
 
 `/panel` — login bilan kiriladi (hudud cheklovidan tashqarida). Foydalanuvchi yaratish:

@@ -45,6 +45,18 @@ textarea:focus,input:focus{outline:2px solid #9cc4ea;border-color:var(--brand)}
 .badge.open{background:#fef3c7;color:#92400e}.badge.closed{background:#dcfce7;color:var(--ok)}
 .msg{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px;white-space:pre-wrap;word-break:break-word}
 .msg b{display:block;font-size:13px;color:var(--muted);margin-bottom:4px;font-weight:600}
+.sv .q{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0;min-inline-size:0}
+.sv legend{font-size:12px;color:var(--brand);font-weight:600;padding:0 6px}
+.sv .qt{font-weight:600;margin-bottom:8px}
+.sv .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:7px;cursor:pointer}
+.sv .opt input{margin-top:3px;accent-color:var(--brand)}
+.sv .opt:has(input:checked){border-color:var(--brand);background:#eef5fc}
+.sv .otx{margin-top:8px}
+.prog{display:flex;align-items:center;gap:10px;margin:10px 0}
+.prog .bar{flex:1;height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.prog .bar i{display:block;height:100%;width:0;background:var(--brand);transition:width .2s}
+.prog .pn{font-size:13px;color:var(--muted);min-width:44px;text-align:right}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 .soon{text-align:center;padding:30px 10px;color:var(--muted)}
 .soon h2{margin:0 0 6px;color:var(--ink)}
 .links{text-align:center;margin-top:18px;font-size:14px}

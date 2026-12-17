@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PanelController;
+use App\Http\Controllers\PanelSurveyController;
 use App\Http\Controllers\RektorSite;
 use App\Http\Controllers\WebhookController;
 use Illuminate\Support\Facades\Route;
@@ -11,6 +12,8 @@ Route::post('/telegram/webhook/{secret}', WebhookController::class)->withoutMidd
 // «Rektorga murojaat» veb-sayti (domen ildizida). Murojaatlar botdagi Rektor maslahatchisiga tushadi.
 Route::get('/', [RektorSite::class, 'index'])->name('site.index');
 Route::post('/', [RektorSite::class, 'submit'])->name('site.submit');
+Route::post('/survey/{survey}', [RektorSite::class, 'survey'])->name('site.survey');
+Route::get('/survey-done', [RektorSite::class, 'surveyDone'])->name('site.survey.done');
 Route::get('/done/{code}', [RektorSite::class, 'done'])->name('site.done');
 Route::match(['get', 'post'], '/status', [RektorSite::class, 'status'])->name('site.status');
 Route::get('/status/file/{file}', [RektorSite::class, 'file'])->middleware('signed')->name('site.file');
@@ -32,5 +35,19 @@ Route::prefix('panel')->group(function () {
         Route::post('tickets/{ticket}/close', [PanelController::class, 'close'])->name('panel.close');
         Route::post('tickets/{ticket}/reopen', [PanelController::class, 'reopen'])->name('panel.reopen');
         Route::get('files/{file}', [PanelController::class, 'file'])->name('panel.file');
+
+        // So'rovnoma konstruktori va natijalar: faqat admin
+        Route::middleware('role:admin')->prefix('surveys')->group(function () {
+            Route::get('/', [PanelSurveyController::class, 'index'])->name('panel.surveys');
+            Route::post('/', [PanelSurveyController::class, 'store'])->name('panel.surveys.store');
+            Route::get('{survey}', [PanelSurveyController::class, 'show'])->name('panel.surveys.show');
+            Route::post('{survey}', [PanelSurveyController::class, 'update'])->name('panel.surveys.update');
+            Route::post('{survey}/delete', [PanelSurveyController::class, 'destroy'])->name('panel.surveys.delete');
+            Route::post('{survey}/questions', [PanelSurveyController::class, 'addQuestion'])->name('panel.surveys.q.add');
+            Route::post('{survey}/questions/{question}', [PanelSurveyController::class, 'updateQuestion'])->name('panel.surveys.q.update');
+            Route::post('{survey}/questions/{question}/delete', [PanelSurveyController::class, 'deleteQuestion'])->name('panel.surveys.q.delete');
+            Route::post('{survey}/reveal', [PanelSurveyController::class, 'reveal'])->name('panel.surveys.reveal');
+            Route::get('{survey}/export', [PanelSurveyController::class, 'export'])->name('panel.surveys.export');
+        });
     });
 });

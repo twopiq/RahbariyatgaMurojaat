@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Leader;
 use App\Models\Message;
+use App\Models\Survey;
+use App\Models\SurveyResponse;
 use App\Models\Ticket;
 use App\Models\TgUser;
 use Illuminate\Http\UploadedFile;
@@ -95,7 +97,7 @@ class SiteTest extends TgTestCase
 
         $this->post('/status', ['code' => $t->track_code, 'phone' => '+998900000000'])->assertSee('topilmadi');
         $this->post('/status', ['code' => $t->track_code, 'phone' => '90 123 45 67'])->assertRedirect("/status/{$t->track_code}");
-        $this->get("/status/{$t->track_code}")->assertSee('Hozirça javob yoʻq');
+        $this->get("/status/{$t->track_code}")->assertSee('Hozirça javob yöq');
 
         // maslahatchi javob yozadi (Telegramga ulanmagan murojaatchi -> sayt sahifasida ko'rinadi)
         $this->hook($this->cb(self::LEADER, 'LR:'.$t->id));
@@ -105,6 +107,71 @@ class SiteTest extends TgTestCase
         $this->post('/status', ['code' => strtolower($t->track_code), 'phone' => '+998901234567'])->assertRedirect();
         $this->get("/status/{$t->track_code}")
             ->assertSee('3 kunda hal qilinadi')->assertSee('start=web_'.$t->track_code, false);
+    }
+
+    private function surveyPayload(Survey $sv, array $over = []): array
+    {
+        $a = [];
+        foreach ($sv->questions as $q) {
+            $a[$q->id] = $q->type === 'multi' ? ['0', '1'] : '0';
+        }
+        return $over + ['a' => $a, 'name' => 'Aliyev Vali', 'phone' => '90 111 22 33'];
+    }
+
+    public function test_default_surveys_are_seeded_and_shown_in_new_latin(): void
+    {
+        $this->assertSame(3, Survey::count());
+        $this->assertSame(15, Survey::withCount('questions')->get()->sum('questions_count'));
+        $this->get('/?lang=uz')->assertOk()->assertSee('Talaba uçun sörovnoma')->assertSee('Ta’lim sifatida qanday kamçiliklar bor?')->assertSee('Boşqa');
+    }
+
+    public function test_survey_requires_all_answers_other_text_and_contact(): void
+    {
+        $this->get('/?lang=uz');
+        $sv = Survey::where('audience', 'student')->first();
+        $p = $this->surveyPayload($sv);
+
+        unset($p['a'][$sv->questions[0]->id]);                                    // bitta savol javobsiz
+        $this->post("/survey/{$sv->id}", $p)->assertSessionHasErrors('survey');
+
+        $p = $this->surveyPayload($sv);
+        $p['a'][$sv->questions[0]->id] = ['0', 'other'];                          // «Boshqa» matnsiz
+        $this->post("/survey/{$sv->id}", $p)->assertSessionHasErrors('survey');
+
+        $p = $this->surveyPayload($sv, ['phone' => 'abc']);
+        $this->post("/survey/{$sv->id}", $p)->assertSessionHasErrors('survey');
+        $this->assertSame(0, SurveyResponse::count());
+    }
+
+    public function test_survey_saved_once_per_phone_and_anonymous_stores_no_identity(): void
+    {
+        $this->get('/?lang=uz');
+        $sv = Survey::where('audience', 'student')->first();
+        $q0 = $sv->questions[0];
+        $p = $this->surveyPayload($sv);
+        $p['a'][$q0->id] = ['1', 'other'];
+        $p['o'][$q0->id] = 'Boshqa muammo bor';
+        $this->post("/survey/{$sv->id}", $p)->assertRedirect(route('site.survey.done'));
+        $r = SurveyResponse::first();
+        $this->assertSame('+998901112233', $r->phone);
+        $this->assertSame(['opts' => [1], 'other' => 'Boshqa muammo bor'], $r->answers[$q0->id]);
+        $this->assertNotNull($r->applicant_id);
+        $this->get('/survey-done')->assertOk()->assertSee('Rahmat');
+
+        $this->post("/survey/{$sv->id}", $this->surveyPayload($sv))->assertSessionHasErrors('survey');   // bir xil telefon
+        $this->assertSame(1, SurveyResponse::count());
+
+        // anonim so'rovnoma: ism/telefon so'ralmaydi va saqlanmaydi
+        $an = Survey::where('audience', 'parent')->first();
+        $an->update(['anonymous' => true]);
+        $p = $this->surveyPayload($an);
+        unset($p['name'], $p['phone']);
+        $this->post("/survey/{$an->id}", $p)->assertRedirect(route('site.survey.done'));
+        $a = SurveyResponse::where('survey_id', $an->id)->first();
+        $this->assertNull($a->name);
+        $this->assertNull($a->phone);
+        $this->assertNull($a->applicant_id);
+        $this->post("/survey/{$an->id}", $p)->assertSessionHasErrors('survey');                  // sessiya bo'yicha qayta yo'q
     }
 
     public function test_status_detail_needs_session_and_comment_reaches_advisor(): void

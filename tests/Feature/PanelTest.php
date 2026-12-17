@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\AuditLog;
 use App\Models\Leader;
 use App\Models\Message;
+use App\Models\Survey;
+use App\Models\SurveyResponse;
 use App\Models\Ticket;
 use App\Models\TgUser;
 use App\Models\User;
@@ -159,5 +161,58 @@ class PanelTest extends TgTestCase
         $this->assertTrue($u->isModerator());
         $this->assertSame(555, (int) $u->tg_id);
         $this->artisan('murojaat:user', ['email' => 'bad@t.uz', 'role' => 'moderator', '--password' => 'short'])->assertFailed();
+    }
+
+    public function test_survey_builder_is_admin_only_and_locks_structure_after_responses(): void
+    {
+        $this->actingAs($this->mod)->get('/panel/surveys')->assertForbidden();
+
+        $this->actingAs($this->admin)->get('/panel/surveys')->assertOk()->assertSee('Talaba uçun sörovnoma');
+        $this->post('/panel/surveys', ['audience' => 'student', 'title' => ['uz' => 'Yangi sörovnoma']])->assertRedirect();
+        $s = Survey::latest('id')->first();
+        $this->assertFalse($s->active);
+        $this->post("/panel/surveys/{$s->id}/questions", ['type' => 'single', 'text' => ['uz' => 'Savol bir?', 'ru' => 'Вопрос?'], 'other' => '1',
+            'options' => ['uz' => "Ha\nYöq", 'ru' => "Да\nНет"]])->assertRedirect();
+        $q = $s->questions()->first();
+        $this->assertSame([['uz' => 'Ha', 'ru' => 'Да'], ['uz' => 'Yöq', 'ru' => 'Нет']], $q->options);
+        $this->post("/panel/surveys/{$s->id}", ['title' => ['uz' => 'Nom'], 'anonymous' => '1', 'active' => '1'])->assertRedirect();
+        $this->assertTrue($s->fresh()->anonymous && $s->fresh()->active);
+
+        // sayt shu so'rovnomani ko'rsatadi, anonim: ism/telefon yo'q
+        auth()->logout();
+        $this->get('/?lang=ru')->assertSee('Вопрос?')->assertSee('Да');
+        $this->post("/survey/{$s->id}", ['a' => [$q->id => '0']])->assertRedirect(route('site.survey.done'));
+        $this->assertSame(1, SurveyResponse::where('survey_id', $s->id)->count());
+
+        // javob bor: tuzilma qulflanadi, matn tarjimasi o'zgaradi
+        $this->actingAs($this->admin);
+        $this->post("/panel/surveys/{$s->id}/questions/{$q->id}", ['type' => 'single', 'text' => ['uz' => 'Savol bir?'], 'options' => ['uz' => "Ha\nYöq\nBalki"]])->assertSessionHasErrors('x');
+        $this->post("/panel/surveys/{$s->id}/questions/{$q->id}", ['type' => 'single', 'text' => ['uz' => 'Savol (yangi)?'], 'options' => ['uz' => "Ha\nYöq", 'en' => "Yes\nNo"]])->assertSessionDoesntHaveErrors();
+        $this->assertSame('Savol (yangi)?', $q->fresh()->text['uz']);
+        $this->post("/panel/surveys/{$s->id}/questions/{$q->id}/delete")->assertSessionHasErrors('x');
+        $this->post("/panel/surveys/{$s->id}/delete")->assertSessionHasErrors('x');
+        $this->get("/panel/surveys/{$s->id}")->assertOk()->assertSee('1 ta javob');
+    }
+
+    public function test_survey_identity_needs_reason_and_export_hides_it_until_revealed(): void
+    {
+        $sv = Survey::where('audience', 'student')->first();
+        $a = [];
+        foreach ($sv->questions as $q) {
+            $a[$q->id] = ['opts' => [0]];
+        }
+        SurveyResponse::create(['survey_id' => $sv->id, 'name' => 'Karimov Anvar', 'phone' => '+998915554433', 'answers' => $a, 'lang' => 'uz']);
+        $this->actingAs($this->admin);
+
+        $this->get("/panel/surveys/{$sv->id}")->assertOk()->assertDontSee('Karimov Anvar')->assertDontSee('+998915554433');
+        $csv = $this->get("/panel/surveys/{$sv->id}/export")->assertOk()->streamedContent();
+        $this->assertStringNotContainsString('Karimov', $csv);
+
+        $this->post("/panel/surveys/{$sv->id}/reveal", ['reason' => 'qisqa'])->assertSessionHasErrors('reason');
+        $this->post("/panel/surveys/{$sv->id}/reveal", ['reason' => 'Rektor topshirig‘i bo‘yicha tekshiruv'])->assertRedirect();
+        $this->get("/panel/surveys/{$sv->id}")->assertSee('Karimov Anvar');
+        $this->assertStringContainsString('Karimov Anvar', $this->get("/panel/surveys/{$sv->id}/export")->streamedContent());
+        $this->assertSame(1, AuditLog::where('action', 'survey.reveal')->count());
+        $this->assertSame(2, AuditLog::where('action', 'survey.export')->count());
     }
 }

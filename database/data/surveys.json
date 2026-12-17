@@ -1,0 +1,449 @@
+[
+ {
+  "audience": "student",
+  "title": {
+   "uz": "Talaba uçun sörovnoma"
+  },
+  "anonymous": false,
+  "questions": [
+   {
+    "type": "multi",
+    "text": {
+     "uz": "Ta’lim sifatida qanday kamçiliklar bor?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Ma’ruzalar eskirgan, amaliyotga boğliq emas"
+     },
+     {
+      "uz": "Öqituvçilar darsga tayyorlanmay keladi yoki darslar qoldiriladi"
+     },
+     {
+      "uz": "Malakaviy amaliyot formal ötadi"
+     },
+     {
+      "uz": "Laboratoriya, kompyuter va internet yetarli emas"
+     },
+     {
+      "uz": "Kutubxona va elektron adabiyotlar yetişmaydi"
+     },
+     {
+      "uz": "Tanlov fanlari faqat qoğozda, tanlaş imkoni yöq"
+     },
+     {
+      "uz": "Xorijiy tilda öqiş va akademik almaşinuv imkoniyati kam"
+     },
+     {
+      "uz": "Ta’lim sifatidan qoniqaman"
+     }
+    ]
+   },
+   {
+    "type": "multi",
+    "text": {
+     "uz": "Baholaş jarayonida quyidagi holatlarga duç kelganmisiz?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Imtihon yoki sinovdan ötiş uçun pul yoki sovğa söraladi"
+     },
+     {
+      "uz": "Pul bermaganlarga ataylab past baho qöyiladi yoki qayta topşirişga qoldiriladi"
+     },
+     {
+      "uz": "Dars qoldirganlik (davomat) uçun pul söraladi"
+     },
+     {
+      "uz": "Öqituvçi öz kitobi yoki qöllanmasini sotib olişga majburlaydi"
+     },
+     {
+      "uz": "Qayta özlaştiriş (pullik) holatlari sun’iy köpaytiriladi"
+     },
+     {
+      "uz": "Kurs işi yoki BMI pulga yozib beriladi"
+     },
+     {
+      "uz": "Baholaş mezonlari oldindan e’lon qilinmaydi"
+     },
+     {
+      "uz": "Bunday holat yöq"
+     }
+    ]
+   },
+   {
+    "type": "multi",
+    "text": {
+     "uz": "Yaşaş va maişiy şaroitda qanday muammolar bor?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Talabalar turar joyida (TTJ) joy yetişmaydi yoki joy uçun norasmiy pul söraladi"
+     },
+     {
+      "uz": "TTJ şaroiti yomon (isitiş, issiq suv, xonada odam köp)"
+     },
+     {
+      "uz": "Ijara uy narxi qimmat"
+     },
+     {
+      "uz": "Oşxona yoki bufet sifatsiz yoki qimmat"
+     },
+     {
+      "uz": "Öqişga qatnaş (transport) qiyin"
+     },
+     {
+      "uz": "Tibbiy va psixologik yordam xizmati yöq"
+     },
+     {
+      "uz": "Sport va dam oliş şaroiti yöq"
+     },
+     {
+      "uz": "Muammo yöq"
+     }
+    ]
+   },
+   {
+    "type": "multi",
+    "text": {
+     "uz": "Ma’muriy xizmatlar va huquqlaringiz böyiça qanday muammolar bor?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Ma’lumotnoma, transkript va boşqa hujjatlarni olişda navbat va byurokratiya"
+     },
+     {
+      "uz": "Elektron tizimdagi (HEMIS) ma’lumotlar notöğri yoki keçikadi"
+     },
+     {
+      "uz": "Kontrakt, imtiyoz va ta’lim krediti böyiça ma’lumot noaniq"
+     },
+     {
+      "uz": "Darsdan taşqari tadbirlarga majburan jalb qiliniş"
+     },
+     {
+      "uz": "Şikoyat qilsam salbiy oqibatdan qörqaman"
+     },
+     {
+      "uz": "Talabalar fikri (sörovnoma, talabalar kengaşi) inobatga olinmaydi"
+     },
+     {
+      "uz": "Muammo yöq"
+     }
+    ]
+   },
+   {
+    "type": "single",
+    "text": {
+     "uz": "Universitet sizni mutaxassis sifatida işga tayyorlayaptimi?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Ha: bilim va amaliy könikmalarim mehnat bozorida raqobatbardoş"
+     },
+     {
+      "uz": "Nazariy bilim yaxşi, amaliy tajriba yetarli emas"
+     },
+     {
+      "uz": "Asosiy könikmalarni universitetdan taşqarida (kurslar, işda) örganyapman"
+     },
+     {
+      "uz": "Yöq, faqat diplom uçun öqiyapman"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "audience": "staff",
+  "title": {
+   "uz": "Xodimlar va professor-öqituvçilar uçun sörovnoma"
+  },
+  "anonymous": false,
+  "questions": [
+   {
+    "type": "multi",
+    "text": {
+     "uz": "Ta’lim sifatini oşirişga nimalar tösqinlik qiladi?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Auditoriya yuklamasi juda katta, ilmiy iş va tayyorgarlikka vaqt qolmaydi"
+     },
+     {
+      "uz": "Guruh va oqimlar juda katta"
+     },
+     {
+      "uz": "Zamonaviy laboratoriya va jihozlar yöq"
+     },
+     {
+      "uz": "Xalqaro ilmiy bazalarga (Scopus, Web of Science) kiriş imkoni yöq"
+     },
+     {
+      "uz": "Kredit-modul tizimi formal joriy qilingan"
+     },
+     {
+      "uz": "Talabalarning bilim darajasi va motivatsiyasi past"
+     },
+     {
+      "uz": "Tösqinlik yöq"
+     }
+    ]
+   },
+   {
+    "type": "multi",
+    "text": {
+     "uz": "Ilmiy faoliyatingizda qanday muammolar bor?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Ilmiy loyiha yoki grant oliş qiyin"
+     },
+     {
+      "uz": "Xalqaro jurnallarda naşr xarajatlari öz hisobimdan"
+     },
+     {
+      "uz": "Sifat emas, maqola soni uçun bosim"
+     },
+     {
+      "uz": "Ilmiy natija uçun rağbat yöq"
+     },
+     {
+      "uz": "Stajirovka, konferensiya va akademik almaşinuv imkoniyati yöq"
+     },
+     {
+      "uz": "Ilmiy iş uçun laboratoriya va jihozlar yöq"
+     },
+     {
+      "uz": "Muammo yöq"
+     }
+    ]
+   },
+   {
+    "type": "multi",
+    "text": {
+     "uz": "Iş şaroiti va kadrlar siyosatida qanday kamçiliklar bor?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Iş haqi mehnatga mos emas"
+     },
+     {
+      "uz": "Işga qabul va lavozim tanlovida (konkursda) pul yoki taniş-biliş talab qilinadi"
+     },
+     {
+      "uz": "Iş haqi, ustama yoki mukofotning bir qismini qaytariş, majburiy pul yiğiş"
+     },
+     {
+      "uz": "Qisqa muddatli mehnat şartnomasi, işdagi beqarorlik"
+     },
+     {
+      "uz": "Ortiqça hujjatbozlik, ma’lumotlarni bir neça elektron tizimga qayta kiritiş"
+     },
+     {
+      "uz": "Kontrakt tölovini undiriş, tadbir, obuna kabi asosiy işga aloqasiz topşiriqlar"
+     },
+     {
+      "uz": "Kamçilik yöq"
+     }
+    ]
+   },
+   {
+    "type": "multi",
+    "text": {
+     "uz": "Akademik halollik va korrupsiya böyiça quyidagi holatlar uçraydimi?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Talabalar baholarini oşiriş uçun rahbariyat bosimi"
+     },
+     {
+      "uz": "Imtihon va sinovlarda pul yoki sovğa evaziga baho"
+     },
+     {
+      "uz": "Öqişni köçiriş, tiklaş yoki TTJga joylaştiriş uçun norasmiy tölov"
+     },
+     {
+      "uz": "Kurs işi va bitiruv malakaviy işlarining sotib olinişi yoki köçirilişi"
+     },
+     {
+      "uz": "Professor-öqituvçilar ilmiy işlarida plagiat, hammualliflikka majburlaş"
+     },
+     {
+      "uz": "Antiplagiat va elektron nazorat tizimlari samarasiz"
+     },
+     {
+      "uz": "Bunday holatlar haqida xabar bersam ta’qib qilinişdan qörqaman"
+     },
+     {
+      "uz": "Bunday holatlar yöq"
+     }
+    ]
+   },
+   {
+    "type": "single",
+    "text": {
+     "uz": "OTM boşqaruvida xodimlar fikri qançalik inobatga olinadi?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Muhim qarorlar oçiq muhokama qilinadi, takliflar hisobga olinadi"
+     },
+     {
+      "uz": "Ba’zan maslahatlaşiladi"
+     },
+     {
+      "uz": "Qarorlar yuqoridan beriladi, fikr söralmaydi"
+     },
+     {
+      "uz": "Tanqidiy fikr bildiriş xavfli (ta’qib yoki işdan ketiş xavfi)"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "audience": "parent",
+  "title": {
+   "uz": "Ota-ona uçun sörovnoma"
+  },
+  "anonymous": false,
+  "questions": [
+   {
+    "type": "multi",
+    "text": {
+     "uz": "Tölov-kontrakt böyiça qanday muammolar bor?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Tölov miqdori oila byudjeti uçun oğir"
+     },
+     {
+      "uz": "Tölov muddatlari va bölib tölaş şartlari noqulay"
+     },
+     {
+      "uz": "Imtiyoz, grant va ta’lim krediti haqida ma’lumot yetarli emas"
+     },
+     {
+      "uz": "Tölangan mablağlar qanday sarflanişi noma’lum"
+     },
+     {
+      "uz": "Muammo yöq"
+     }
+    ]
+   },
+   {
+    "type": "multi",
+    "text": {
+     "uz": "Kontraktdan taşqari qanday qöşimça xarajatlar bor?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "TTJ berilmagani uçun ijara xarajati"
+     },
+     {
+      "uz": "TTJga joylaşiş uçun norasmiy pul söralgan"
+     },
+     {
+      "uz": "Imtihon, amaliyot yoki hujjat uçun norasmiy tölovlar (farzandimdan eşitganman)"
+     },
+     {
+      "uz": "Öqişga kiriş, köçiriş yoki tiklaş uçun vositaçilar orqali pul söralgan"
+     },
+     {
+      "uz": "Universitet bermagani uçun til, IT kabi pullik kurslar"
+     },
+     {
+      "uz": "Majburiy sotib olinadigan öquv adabiyotlari va qöllanmalar"
+     },
+     {
+      "uz": "Qayta özlaştiriş (pullik qayta öqiş) tölovlari"
+     },
+     {
+      "uz": "Qöşimça xarajat yöq"
+     }
+    ]
+   },
+   {
+    "type": "single",
+    "text": {
+     "uz": "Kontrakt qarzi, akademik qarzdorlik yoki öqişdan çetlatiş xavfi haqida öz vaqtida xabardor bölasizmi?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Ha: OTM yoki elektron tizim orqali öz vaqtida xabar olaman"
+     },
+     {
+      "uz": "Faqat farzandimdan eşitaman"
+     },
+     {
+      "uz": "OTMga murojaat qilganman, lekin javob olmadim"
+     },
+     {
+      "uz": "Muammo yuzaga kelgandan keyingina bilib qolganman"
+     }
+    ]
+   },
+   {
+    "type": "multi",
+    "text": {
+     "uz": "Farzandingiz xavfsizligi va farovonligi böyiça qanday xavotirlaringiz bor?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "TTJda xavfsizlik va nazorat sust"
+     },
+     {
+      "uz": "Ijara uyda yaşaş xavfsizligi"
+     },
+     {
+      "uz": "Onlayn qimor, firibgarlik sxemalari yoki giyohvandlikka jalb qiliniş xavfi"
+     },
+     {
+      "uz": "Zararli ğoyalar va guruhlar ta’siri"
+     },
+     {
+      "uz": "Ruhiy salomatlik (stress, depressiya) böyiça yordam yöq"
+     },
+     {
+      "uz": "Xavotirim yöq"
+     }
+    ]
+   },
+   {
+    "type": "single",
+    "text": {
+     "uz": "Farzandingiz olayotgan ta’lim sarflanayotgan mablağ va vaqtga arziydimi?"
+    },
+    "other": true,
+    "options": [
+     {
+      "uz": "Töliq arziydi"
+     },
+     {
+      "uz": "Qisman arziydi"
+     },
+     {
+      "uz": "Arzimaydi: diplom uçungina öqiyapti"
+     },
+     {
+      "uz": "Baholaşga qiynalaman"
+     }
+    ]
+   }
+  ]
+ }
+]

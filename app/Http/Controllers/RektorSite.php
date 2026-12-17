@@ -6,6 +6,8 @@ use App\Jobs\DeliverWebTicket;
 use App\Models\Applicant;
 use App\Models\Leader;
 use App\Models\Message;
+use App\Models\Survey;
+use App\Models\SurveyResponse;
 use App\Models\Ticket;
 use App\Models\TicketFile;
 use App\Services\Appeals;
@@ -62,7 +64,84 @@ class RektorSite extends Controller
         if (! $lang) {
             return view('site.lang', ['names' => Site::names(), 'lang' => 'uz', 't' => fn (string $k, array $v = []) => Site::t('uz', $k, $v)]);
         }
-        return $this->view('form', $lang, ['minWords' => self::MIN_WORDS, 'max' => config('murojaat.max_text')]);
+        $surveys = Survey::where('active', true)->with('questions')->orderBy('id')->get()->keyBy('audience');
+        return $this->view('form', $lang, ['minWords' => self::MIN_WORDS, 'max' => config('murojaat.max_text'), 'surveys' => $surveys,
+            'openSurvey' => session('open_survey')]);
+    }
+
+    /** So'rovnoma javoblari: har savolga kamida bitta variant; «Boshqa» tanlansa matn shart. Anonim bo'lmasa F.I.Sh. + telefon majburiy. */
+    public function survey(Request $r, Survey $survey): RedirectResponse
+    {
+        $lang = $this->lang($r) ?? 'uz';
+        $back = fn (string $msg) => redirect()->route('site.index')->with('open_survey', $survey->audience)->withErrors(['survey' => $msg])->withInput();
+        if (! $survey->active) {
+            abort(404);
+        }
+        if ($r->filled('website')) {
+            return redirect()->route('site.index');
+        }
+        $key = 'survey-site:'.$r->ip();
+        if (RateLimiter::tooManyAttempts($key, 10)) {
+            return $back(Site::t($lang, 'err_limit'));
+        }
+
+        $answers = [];
+        foreach ($survey->questions as $q) {
+            $n = count($q->options);
+            $raw = $r->input("a.{$q->id}");
+            $vals = array_values(array_unique(array_map('strval', is_array($raw) ? $raw : ($raw === null || $raw === '' ? [] : [$raw]))));
+            $opts = [];
+            $other = false;
+            foreach ($vals as $v) {
+                if ($v === 'other' && $q->other) {
+                    $other = true;
+                } elseif (ctype_digit($v) && (int) $v < $n) {
+                    $opts[] = (int) $v;
+                }
+            }
+            if ($q->type === 'single' && count($opts) + (int) $other > 1) {
+                return $back(Site::t($lang, 'err_survey_q'));
+            }
+            if (! $opts && ! $other) {
+                return $back(Site::t($lang, 'err_survey_q'));
+            }
+            $otherText = trim(mb_substr((string) $r->input("o.{$q->id}"), 0, 500));
+            if ($other && mb_strlen($otherText) < 2) {
+                return $back(Site::t($lang, 'err_survey_other'));
+            }
+            sort($opts);
+            $answers[$q->id] = ['opts' => $opts] + ($other ? ['other' => $otherText] : []);
+        }
+
+        $name = $phone = null;
+        if (! $survey->anonymous) {
+            $name = trim(preg_replace('/\s+/u', ' ', (string) $r->input('name')));
+            $phone = self::phone((string) $r->input('phone'));
+            if (mb_strlen($name) < 3 || mb_strlen($name) > 80) {
+                return $back(Site::t($lang, 'err_name'));
+            }
+            if (! $phone) {
+                return $back(Site::t($lang, 'err_phone'));
+            }
+            if (SurveyResponse::where('survey_id', $survey->id)->where('phone', $phone)->exists()) {
+                return $back(Site::t($lang, 'err_survey_dup'));
+            }
+        } elseif ($r->session()->get("survey_done.{$survey->id}")) {
+            return $back(Site::t($lang, 'err_survey_dup'));
+        }
+
+        SurveyResponse::create(['survey_id' => $survey->id, 'name' => $name, 'phone' => $phone,
+            'applicant_id' => $phone ? Applicant::touchFor($phone, $name)->id : null, 'answers' => $answers, 'lang' => $lang,
+            'source_qr' => substr((string) $r->session()->get('qr'), 0, 40) ?: null]);
+        RateLimiter::hit($key, 3600);
+        $r->session()->put("survey_done.{$survey->id}", true);
+        return redirect()->route('site.survey.done');
+    }
+
+    public function surveyDone(Request $r): View
+    {
+        $lang = $this->lang($r) ?? 'uz';
+        return $this->view('survey_done', $lang);
     }
 
     public function submit(Request $r): RedirectResponse

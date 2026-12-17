@@ -55,6 +55,7 @@ textarea{min-height:110px;resize:vertical}
   <b>Rektorga murojaat · panel</b>
   @auth
     <a href="{{ route('panel.index') }}">Murojaatlar</a>
+    @if (auth()->user()->isAdmin())<a href="{{ route('panel.surveys') }}">So‘rovnomalar</a>@endif
     <form method="post" action="{{ route('panel.logout') }}">@csrf
       <span>{{ auth()->user()->name }} ({{ auth()->user()->role }})</span><button>Chiqish</button>
     </form>
