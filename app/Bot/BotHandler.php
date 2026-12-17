@@ -459,6 +459,7 @@ class BotHandler
     private function pick(int $chat, TgUser $u, string $lang): void
     {
         if ($u->banned) { $this->scr($chat, I18n::t($lang, 'banned')); return; }
+        if (Leader::ordered()->isEmpty()) { Leader::syncDefaults(); }   // yangi bazada rahbarlar hali kiritilmagan bo'lsa
         $this->scr($chat, $this->leadersText($lang, I18n::t($lang, 'pick')), $this->leadersKb());
     }
 
