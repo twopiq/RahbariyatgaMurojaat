@@ -20,7 +20,7 @@ class MurojaatPolling extends Command
             $this->error('BOT_TOKEN .env da yo\'q.');
             return self::FAILURE;
         }
-        if (function_exists('pcntl_async_signals')) {      // Ctrl+C / supervisor to'xtatganda tinch yakunlash
+        if (function_exists('pcntl_async_signals') && function_exists('pcntl_signal')) {   // Ctrl+C / supervisor to'xtatganda tinch yakunlash
             pcntl_async_signals(true);
             foreach ([SIGINT, SIGTERM] as $sig) {
                 pcntl_signal($sig, fn () => $this->stop = true);
@@ -53,8 +53,17 @@ class MurojaatPolling extends Command
                     report($e);
                 }
             }
-            if ($useQueue) {      // albom ishlovi (kechiktirilgan job lar) — alohida navbat ishchisi kerak emas
-                $this->callSilently('queue:work', ['--stop-when-empty' => true]);
+            if ($useQueue) {      // albom ishlovi (kechiktirilgan joblar). --once rejimi pcntl talab qilmaydi
+                try {
+                    $q = app('queue')->connection();
+                    for ($i = 0; $i < 50 && $q->size() > 0; $i++) {
+                        $this->callSilently('queue:work', ['--once' => true, '--sleep' => 0]);
+                    }
+                } catch (\Throwable $e) {
+                    $this->error('queue: '.$e->getMessage());
+                    report($e);
+                    sleep(1);
+                }
             }
         }
         $this->info('Bot to\'xtatildi.');
