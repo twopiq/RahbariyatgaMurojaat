@@ -93,9 +93,9 @@ class SiteTest extends TgTestCase
         $this->post('/', $this->payload());
         $t = Ticket::first();
 
-        $this->post('/status', ['code' => $t->track_code, 'phone' => '+998900000000'])->assertSee("topilmadi");
+        $this->post('/status', ['code' => $t->track_code, 'phone' => '+998900000000'])->assertSee('topilmadi');
         $this->post('/status', ['code' => $t->track_code, 'phone' => '90 123 45 67'])->assertRedirect("/status/{$t->track_code}");
-        $this->get("/status/{$t->track_code}")->assertSee("Hozircha javob yo'q");
+        $this->get("/status/{$t->track_code}")->assertSee('Hozirça javob yoʻq');
 
         // maslahatchi javob yozadi (Telegramga ulanmagan murojaatchi -> sayt sahifasida ko'rinadi)
         $this->hook($this->cb(self::LEADER, 'LR:'.$t->id));
