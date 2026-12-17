@@ -1,93 +1,91 @@
-# Rahbariyatga murojaat — TTYSI
+# TTYSI rahbariyatiga murojaat boti
 
-Toshkent to'qimachilik va yengil sanoat instituti rahbariyatiga murojaatlar tizimi: **Telegram bot** + **Mini App (kichik sayt)**.
-Laravel 13 (PHP 8.3+), hammasi bitta loyihada. Sayt manzili: **https://surovnoma.ttysi.uz/tg/murojaat/**
+Telegram bot: institut rahbariyatiga **bot orqali** murojaat yuboriladi, rahbar o'z Telegramida xabarni oladi va
+shu yerning o'zidan javob yozadi (ikki tomonlama yozishma). Tillar: O'zbekcha, Русский, English.
 
-* Murojaatchi ism / status / telefonini kiritadi va rahbarni tanlaydi (rasmli kartochka, uz / ru / en).
-* Rahbar murojaatni o'z Telegramida oladi va shu yerning o'zida javob beradi (yoki Mini App'da — Telegram'ga o'xshash chat, real vaqtda).
-* Admin (va rahbar) uchun arxiv: yil → oy → kun → murojaat. Admin rahbar ism / lavozim / rasmini o'zgartira oladi.
-* Bot Telegram **webhook** orqali ishlaydi (alohida jarayon / Python kerak emas).
+## Imkoniyatlar
+- Rahbarni **lavozimi yoki ismi** bo'yicha tanlash (yoki matn yozib qidirish); tanlanganda rasmli kartochka chiqadi (13 ta rahbar: `bot/leaders.py`)
+- Murojaatchi: **F.I.Sh., status, telefon** (bir marta so'raladi va saqlanadi) + murojaat (matn / rasm / fayl / ovoz)
+- Tasdiqlash oynasi, soatiga 5 tagacha yangi murojaat (spamdan himoya)
+- Rahbar **o'z Telegramida** oladi: «↩️ Javob berish», «✅ Yopish» tugmalari yoki xabarga *reply* qilib yozish
+- Foydalanuvchi ham javobga yozishni davom ettira oladi; «📨 Murojaatlarim» bo'limi
+- Rahbar hali ulanmagan bo'lsa, murojaat saqlanadi va ulanganda avtomatik yetkaziladi; adminlarga ogohlantirish boradi
+- Admin: `/leaders` (ulanish havolalari), `/bind`, `/unbind`, `/stats`, `/ban`, `/unban`
 
-## Tuzilma
-
-| Joy | Vazifa |
-|---|---|
-| `app/Bot/BotHandler.php` | Bot mantiqi: menyu, forma, tasdiqlash, yozishma, arxiv, admin buyruqlari |
-| `app/Http/Controllers/ApiController.php` | Mini App API (+ real vaqt oqimi / SSE) |
-| `app/Http/Middleware/TelegramAuth.php` | Telegram `initData` imzosini har bir so'rovda tekshiradi |
-| `app/Services/` | Telegram API, murojaat yetkazish, rasm tayyorlash (GD), rahbar tahriri |
-| `resources/webapp/index.html` | Mini App (bitta sahifa, surovnoma.ttysi.uz dizayni) |
-| `resources/cards/` | Rahbar rasmlari (adminlar yuklagani `storage/app/photos` da) |
-| `database/data/leaders.json` | Boshlang'ich rahbarlar ro'yxati (uz / ru / en) |
-| `resources/i18n/bot.json` | Bot matnlari |
-| `deploy/` | nginx va supervisor namunalari |
-
-## O'rnatish (serverda)
-
-Talab: PHP 8.3+ (`gd`, `exif`, `curl`, `mbstring`, `pdo_sqlite` yoki `pdo_mysql`), Composer, nginx + php-fpm, HTTPS.
-
+## Ishga tushirish
 ```bash
-git clone <repo> /var/www/murojaat && cd /var/www/murojaat
-composer install --no-dev --optimize-autoloader
-cp .env.example .env && php artisan key:generate
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env      # BOT_TOKEN, ADMIN_IDS, BOT_USERNAME ni to'ldiring
+python -m bot.main
+```
+1. @BotFather → `/newbot` → token va username oling → `.env` ga yozing.
+2. Botni ishga tushiring, admin akkauntdan `/leaders` yuboring.
+3. Har bir rahbarga **o'zining** havolasini yuboring (`https://t.me/<bot>?start=lead_...`). Rahbar havolani ochib «Start» bosadi — shu bilan ulanadi.
+   Havola shaxsiy kalit — uni boshqalarga bermang.
+
+## Kartochkalar
+`assets/cards/*.jpg` tayyor kartalar (YouTube yozuvi `ttysi`, yangilangan inspektor rasmi, yangi xodim kartasi).
+Rasmlar: `assets/cards/NN.jpg` — saytdagi (ttysi.uz) rasmlar; ism va lavozim rasm ostiga caption sifatida yoziladi.
+
+## Test
+`python -m tests.test_flow` — Telegram'siz to'liq oqim testi (soxta sessiya).
+
+
+## Mini App (bot ichida oyna)
+
+Bot ichida ochiladigan veb-ilova: rahbarlar ro'yxati, murojaat yozish, rahbar bilan Telegram uslubidagi yozishma,
+"Murojaatlar" (yuborilgan / kelgan), admin va rahbarlar uchun yil → oy → kun arxivi, profil. Dizayn surovnoma.ttysi.uz uslubida.
+Bot va Mini App bitta bazadan foydalanadi: Mini App'dan yozilgan xabar rahbarga Telegramda ham boradi va aksincha
+(Telegramdan kelgan rasm/fayl Mini App'da "📎 Telegramda ko'ring" deb chiqadi).
+
+1. Ochiq **HTTPS** manzil kerak (Telegram boshqasini qabul qilmaydi). `.env` ga yozing: `WEBAPP_URL=https://murojaat.ttysi.uz`, `WEBAPP_PORT=8080`.
+   Server: nginx/Caddy orqali `127.0.0.1:8080` ga proxy qiling. Kompyuterda sinash: `cloudflared tunnel --url http://127.0.0.1:8080` — berilgan `https://...trycloudflare.com` ni `WEBAPP_URL` ga qo'ying.
+2. Botni ishga tushiring (`python -m bot.main`): pastki "Murojaat" menyu tugmasi va klaviaturadagi "📱 Ilovani ochish" paydo bo'ladi (u inline «Ochish» tugmasi chiqaradi: klaviatura tugmasi Mini App'ga initData bermaydi).
+3. Chat ro'yxatidagi **«Открыть»** tugmasi uchun @BotFather → `/mybots` → bot → *Bot Settings* → *Configure Mini App* → *Enable Mini App* → o'sha `WEBAPP_URL` ni kiriting.
+
+Xavfsizlik: har bir API so'rovi Telegram `initData` (HMAC-SHA256, bot tokeni bilan) orqali tekshiriladi; murojaatni faqat egasi, shu rahbar va adminlar ko'radi.
+Test: `python -m tests.test_webapp`.
+
+## Rahbar ma'lumotlarini adminlar o'zgartiradi
+
+`ADMIN_IDS` dagilar rahbarning ism, lavozim (uz/ru/en) va rasmini o'zgartira oladi; o'zgarish bazaga saqlanadi (`data/`), qayta ishga tushirishda ham qoladi.
+- **Mini App:** Rahbarlar → rahbarni tanlang → «✏️ Ma'lumotni tahrirlash».
+- **Bot:** `/setname rektor uz Familiya Ism Sharif`, `/setpost rektor en The Rector`, rasm — rasmni yuborib izohiga `/setphoto rektor` yozing. Id'lar: `/leaders`; yordam: `/editleader`.
+- Yuklangan rasmlar `data/photos/` da saqlanadi (serverda bu papkani zaxiralang).
+
+## Mini App'ni surovnoma.ttysi.uz/tg/murojaat/ manzilida ochish (bot alohida serverda)
+
+Bot va surovnoma alohida serverlarda qoladi; foydalanuvchi faqat `https://surovnoma.ttysi.uz/tg/murojaat/` ni ko'radi.
+**Eng oson yo'l — surovnoma serveridagi nginx shu yo'lni bot serveriga yo'naltiradi (reverse proxy):**
+
+```nginx
+location = /tg/murojaat { return 301 /tg/murojaat/; }
+location /tg/murojaat/ {
+    proxy_pass http://BOT_SERVER_IP:8080/;      # oxiridagi "/" muhim: /tg/murojaat/ prefiksini olib tashlaydi
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;                        # real vaqt chat (SSE) uchun shart
+    proxy_read_timeout 1h;
+}
 ```
 
-`.env` ni to'ldiring: `APP_URL` (HTTPS domen), `BOT_TOKEN`, `BOT_USERNAME`, `ADMIN_IDS`. Ma'lumotlar bazasi: standart SQLite
-(`touch database/database.sqlite`); MySQL kerak bo'lsa `DB_CONNECTION=mysql` va `DB_*` ni kiriting.
+1. Bot serveri `.env`: `WEBAPP_URL=https://surovnoma.ttysi.uz/tg/murojaat/`. 8080-port faqat surovnoma serveri IP'sidan ochiq bo'lsin (firewall); bir serverda bo'lsa `WEBAPP_HOST=127.0.0.1`.
+2. @BotFather → bot → Bot Settings → Configure Mini App → shu `https://surovnoma.ttysi.uz/tg/murojaat/` manzil.
+3. Sahifa (UI) botning o'zidan beriladi, shuning uchun UI yangilansa, surovnomada hech narsa o'zgartirish shart emas.
 
-```bash
-php artisan migrate --seed --force      # jadvallar + boshlang'ich rahbarlar
-sudo chown -R www-data:www-data storage bootstrap/cache database
-```
+**Muqobil (UI fayli surovnomaning o'zida turadi):** `webapp/index.html` ni `/tg/murojaat/index.html` sifatida qo'ying va uning `<head>` iga
+`<script>window.API_ORIGIN="https://BOT-API-DOMEN"</script>` qo'shing; bot `.env` ga `WEBAPP_CORS_ORIGINS=https://surovnoma.ttysi.uz` yozing. Bu holda botning API'si alohida HTTPS domen talab qiladi.
 
-**nginx.** `deploy/nginx-murojaat.conf` dagi `location` blokini `surovnoma.ttysi.uz` ning mavjud `server { }` bloki ichiga qo'shing
-(yo'llar va php-fpm versiyasini moslang), keyin `sudo nginx -t && sudo systemctl reload nginx`. Faqat `/tg/murojaat` yo'li shu loyihaga
-yo'naladi — surovnoma saytining qolgan qismiga ta'sir qilmaydi.
+## nginx'siz ishga tushirish
 
-**Navbat ishchisi** (albom — bir nechta rasm bitta murojaat bo'lishi uchun): `deploy/murojaat-queue.conf` ni Supervisor'ga qo'shing
-(yoki `php artisan queue:work` ni doimiy ishga tushiring). `.env` da `QUEUE_CONNECTION=database`.
+Bot o'zi HTTPS bera oladi: `.env` ga `WEBAPP_SSL_CERT=/yo'l/fullchain.pem`, `WEBAPP_SSL_KEY=/yo'l/privkey.pem`, `WEBAPP_PORT=443` (yoki 8443), `WEBAPP_HOST=0.0.0.0` va `WEBAPP_URL=https://BOT-DOMEN` yozing.
+Sertifikat: `certbot certonly --standalone -d BOT-DOMEN` (80-port vaqtincha bo'sh bo'lsin). Boshqa web-server bo'lsa (Apache/Caddy) ularning proxy sozlamasi ham ishlaydi.
 
-**Botni ulash** (bir marta, va `APP_URL` / token o'zgarganda):
+## Rasm tayyorlash
 
-```bash
-php artisan murojaat:webhook
-```
-
-Bu webhook, `/start` buyrug'i va botdagi «Murojaat» menyu tugmasini (Mini App) o'rnatadi. @BotFather da ham: *Bot Settings → Configure Mini App*
-(yoki Menu Button) manzili — `https://surovnoma.ttysi.uz/tg/murojaat/`.
-
-Eski Python botni **o'chiring** (bir token bilan ham getUpdates, ham webhook ishlamaydi).
-
-## Rahbarlarni ulash
-
-Admin botda `/leaders` yozadi — har bir rahbar uchun ulanish havolasi chiqadi. Rahbar havolani o'z Telegramida ochib «Start» bosadi — shundan keyin
-unga yo'llangan murojaatlar shu yerga keladi (ulanguncha kelgan murojaatlar saqlanadi va ulanganda yetkaziladi). Qo'lda: `/bind <rahbar_id> <telegram_id>`.
-
-## Admin buyruqlari
-
-| Buyruq | Vazifa |
-|---|---|
-| `/leaders` | Rahbarlar va ulanish havolalari |
-| `/setname <id> <uz\|ru\|en> <matn>` | Rahbar F.I.Sh. |
-| `/setpost <id> <uz\|ru\|en> <matn>` | Rahbar lavozimi |
-| rasm / **fayl** + izoh `/setphoto <id>` | Rahbar rasmi (4:5 JPEG ga keltiriladi; sifat uchun «Fayl» sifatida yuboring) |
-| `/bind`, `/unbind`, `/ban`, `/unban`, `/stats`, `/murojaatlar` | Ulash, bloklash, statistika, arxiv |
-
-Xuddi shu tahrir Mini App'da ham bor: rahbar sahifasi → «✏️ Ma'lumotni tahrirlash» (faqat adminlarga).
-
-## Mahalliy ishlab chiqish
-
-```bash
-composer install && cp .env.example .env && php artisan key:generate
-touch database/database.sqlite && php artisan migrate --seed
-php artisan murojaat:polling      # bot (webhooksiz, getUpdates) — Ctrl+C bilan to'xtatiladi
-php artisan serve                  # Mini App uchun (Telegramda ochish uchun HTTPS tunnel kerak, masalan cloudflared)
-php artisan test                   # testlar (Telegram so'rovlari soxtalashtiriladi)
-```
-
-`TEST_MODE=1` bo'lsa ro'yxatga «Test» rahbari qo'shiladi va birinchi adminga ulanadi — o'zingiz bilan o'zingiz sinab ko'rish uchun.
-
-## Eski (Python) ma'lumotlarni ko'chirish
-
-Eski `data/bot.sqlite3` jadvallari nomi va tuzilishi bilan farq qiladi. Murojaatlar tarixini ko'chirish kerak bo'lsa ayting — skript yoziladi.
-Yangi tizimda rahbarlarni `/leaders` havolalari orqali qaytadan ulash kerak.
+Yuklangan rasm avtomatik 4:5 (portret) JPEG ga keltiriladi (`bot/imaging.py`: aylantirish, kesish, 1200×1500 gacha). Eng yaxshi natija uchun:
+- botga rasmni **«Fayl»** (Document) sifatida yuboring (Telegram "Rasm" sifatida siqadi), izohiga `/setphoto rektor` yozing, yoki Mini App'dan yuklang;
+- yoki oldindan tayyorlang: `python tools/prepare_photo.py kirish.jpg chiqish.jpg`.
+Yuz tepada, kamida ~1000 px balandlikdagi aniq rasm tanlang.
