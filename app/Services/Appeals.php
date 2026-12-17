@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Applicant;
 use App\Models\Leader;
 use App\Models\Message;
 use App\Models\Ticket;
+use App\Models\TicketFile;
 use App\Models\TgUser;
 use App\Support\I18n;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,8 +47,9 @@ class Appeals
 
     public function create(TgUser $u, string $leaderId, ?string $username, ?string $kind = null): Ticket
     {
+        $ap = Applicant::touchFor($u->phone, $u->full_name, $u->tg_id);
         return Ticket::create(['user_id' => $u->tg_id, 'leader_id' => $leaderId, 'kind' => $kind, 'name' => $u->full_name,
-            'status' => $u->status, 'phone' => $u->phone, 'username' => $username]);
+            'status' => $u->status, 'phone' => $u->phone, 'username' => $username, 'applicant_id' => $ap->id]);
     }
 
     public function recentCount(int $uid): int
@@ -56,6 +59,9 @@ class Appeals
 
     public function addMsg(Ticket $t, string $sender, ?int $chat, ?int $msg, bool $delivered = false, ?string $text = null, ?array $ids = null): Message
     {
+        if ($sender === 'user') {
+            $this->markReopened($t);
+        }
         $m = Message::create(['ticket_id' => $t->id, 'sender' => $sender, 'src_chat' => $chat, 'src_msg' => $msg,
             'delivered' => $delivered, 'text' => $text, 'ids' => ($ids && count($ids) > 1) ? implode(',', $ids) : null]);
         $t->touch();
@@ -163,6 +169,7 @@ class Appeals
                 return false;
             }
             $this->addMsg($t, 'leader', $srcChat, $ids[0], false, $text, $ids);
+            $this->markAnswered($t);
             return true;
         }
         $lang = TgUser::of($t->user_id)->lang ?: 'uz';
@@ -179,10 +186,54 @@ class Appeals
                 $this->map($t->user_id, $s['message_id'], $t->id);
             }
             $this->addMsg($t, 'leader', $srcChat, $ids[0], true, $text, $ids);
+            $this->markAnswered($t);
             return true;
         } catch (TelegramError $e) {
             Log::error("Foydalanuvchiga yetkazib bo'lmadi (ticket {$t->id}): ".$e->getMessage());
             return false;
+        }
+    }
+
+    /** Veb-paneldan yozilgan javob: Telegramga ulangan murojaatchiga botga yuboriladi, aks holda saytdagi holat sahifasida ko'rinadi */
+    public function deliverPanelReply(Ticket $t, Message $m): bool
+    {
+        if (! $t->user_id) {
+            return true;
+        }
+        $lang = TgUser::of($t->user_id)->lang ?: 'uz';
+        $ld = Leader::find($t->leader_id);
+        $head = I18n::t($lang, 'leader_answer', ['id' => $t->id, 'who' => self::h($ld?->short($lang))]);
+        try {
+            $sent = [$this->tg->send($t->user_id, $head."\n\n".self::h($m->text), $this->replyKb($lang, $t))];
+            foreach (TicketFile::where('message_id', $m->id)->get() as $f) {
+                if (Storage::disk('local')->exists($f->path)) {
+                    $sent[] = $this->tg->call('sendDocument', ['chat_id' => $t->user_id, 'caption' => "📎 #{$t->id}"], ['document' => [Storage::disk('local')->get($f->path), $f->name]]);
+                }
+            }
+            foreach ($sent as $s) {
+                $this->map($t->user_id, $s['message_id'], $t->id);
+            }
+            $m->update(['delivered' => true]);
+            return true;
+        } catch (TelegramError $e) {
+            Log::error("Panel javobi yetkazilmadi (ticket {$t->id}): ".$e->getMessage());
+            return false;
+        }
+    }
+
+    /** Murojaatchiga javob berildi (yopiq bo'lmasa) */
+    public function markAnswered(Ticket $t): void
+    {
+        if ($t->state !== 'closed') {
+            $t->update(['state' => 'answered', 'answered_at' => now()]);
+        }
+    }
+
+    /** Murojaatchi yana yozdi: javob berilgan bo'lsa qayta "jarayonda" */
+    public function markReopened(Ticket $t): void
+    {
+        if ($t->state === 'answered') {
+            $t->update(['state' => 'in_progress']);
         }
     }
 

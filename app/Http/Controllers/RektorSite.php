@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\DeliverWebTicket;
+use App\Models\Applicant;
 use App\Models\Leader;
 use App\Models\Ticket;
 use App\Models\TicketFile;
@@ -27,6 +28,9 @@ class RektorSite extends Controller
         $l = $r->query('lang');
         if ($l && in_array($l, Site::LANGS, true)) {
             $r->session()->put('site_lang', $l);
+        }
+        if ($qr = $r->query('qr')) {          // QR plakat manbasi (statistika uchun)
+            $r->session()->put('qr', preg_replace('/[^A-Za-z0-9_-]/', '', (string) $qr));
         }
         $cur = $r->session()->get('site_lang');
         return in_array($cur, Site::LANGS, true) ? $cur : null;
@@ -105,7 +109,8 @@ class RektorSite extends Controller
         $name = trim(preg_replace('/\s+/u', ' ', (string) $r->input('name')));
         $ticket = Ticket::create(['user_id' => null, 'leader_id' => Leader::ADVISOR, 'kind' => $r->input('kind'),
             'source' => 'web', 'track_code' => $this->newCode(), 'lang' => $lang,
-            'name' => $name, 'status' => $r->input('who'), 'phone' => $phone, 'username' => null]);
+            'name' => $name, 'status' => $r->input('who'), 'phone' => $phone, 'username' => null,
+            'applicant_id' => Applicant::touchFor($phone, $name)->id, 'source_qr' => substr((string) $r->session()->get('qr'), 0, 40) ?: null]);
         app(Appeals::class)->addMsg($ticket, 'user', null, null, false, $text);
         foreach ((array) $r->file('files') as $f) {
             $safe = Str::slug(pathinfo($f->getClientOriginalName(), PATHINFO_FILENAME)) ?: 'fayl';

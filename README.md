@@ -59,6 +59,21 @@ Botda ham «🏛 Rektorga murojaat» tugmasi bor (xuddi shu maslahatchiga).
 - **Navbat:** sayt murojaatini `DeliverWebTicket` job yetkazadi; uni `murojaat:polling` bajaradi (alohida ishchi shart emas).
 - **Veb-server:** domenning hujjatlar ildizi (document root) loyihaning **`public/`** papkasiga qaratilishi shart. `.env`, `vendor/`, `storage/` internetga ochiq bo'lmasligi kerak.
 
+## Veb-panel (admin / moderator)
+
+`/panel` — login bilan kiriladi (hudud cheklovidan tashqarida). Foydalanuvchi yaratish:
+
+```
+php8.4 artisan murojaat:user maslahatchi@ttysi.uz moderator --name="Familiya Ism" --tg=<telegram_id>
+php8.4 artisan murojaat:user admin@ttysi.uz admin --name="Admin"
+```
+
+- **Moderator** (maslahatchi, `--tg` leaders.tg_id bilan bir xil bo'lsa) o'ziga yo'llangan murojaatlarni to'liq ko'radi: qabul qiladi, javob yozadi (matn + fayl), ichki izoh qoldiradi, yopadi.
+- **Admin** ro'yxat, holat va statistikani ko'radi. Murojaat matni va murojaatchi shaxsi yopiq: «Ochish» uchun sabab yoziladi, 30 daqiqa ochiladi va audit jurnaliga tushadi.
+- **Holatlar:** Yangi → Qabul qilindi → Jarayonda → Javob berildi → Yopilgan (`tickets.state`; eski `closed` ustuni u bilan sinxron).
+- **Audit:** `audit_logs` jadvali (kirish, ko'rish, javob, yopish, shaxsni ochish, fayl yuklab olish).
+- **Ma'lumotlar bazasi:** SQLite (standart) yoki PostgreSQL (`DB_CONNECTION=pgsql` va `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). Testlar ikkalasida ham o'tadi.
+
 ## Rahbarlarni ulash
 
 Admin botda `/leaders` yozadi — har bir rahbar uchun ulanish havolasi chiqadi. Rahbar havolani o'z Telegramida ochib «Start» bosadi — shundan keyin

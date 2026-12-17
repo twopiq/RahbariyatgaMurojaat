@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'role', 'tg_id', 'active'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -27,6 +27,19 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'active' => 'boolean',
         ];
+    }
+
+    protected $attributes = ['role' => 'moderator', 'active' => true];
+
+    public function isAdmin(): bool { return $this->role === 'admin'; }
+
+    public function isModerator(): bool { return $this->role === 'moderator'; }
+
+    /** Bu foydalanuvchi Telegram orqali qabul qiluvchi (maslahatchi) sifatida ulangan rahbar id lari */
+    public function leaderIds(): array
+    {
+        return $this->tg_id ? Leader::where('tg_id', $this->tg_id)->pluck('id')->all() : [];
     }
 }

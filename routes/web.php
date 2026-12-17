@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PanelController;
 use App\Http\Controllers\RektorSite;
 use App\Http\Controllers\WebhookController;
 use Illuminate\Support\Facades\Route;
@@ -12,3 +13,21 @@ Route::get('/', [RektorSite::class, 'index'])->name('site.index');
 Route::post('/', [RektorSite::class, 'submit'])->name('site.submit');
 Route::get('/done/{code}', [RektorSite::class, 'done'])->name('site.done');
 Route::match(['get', 'post'], '/status', [RektorSite::class, 'status'])->name('site.status');
+
+// Veb-panel (admin / moderator). Hudud cheklovidan tashqarida, faqat login bilan.
+Route::prefix('panel')->group(function () {
+    Route::get('login', [PanelController::class, 'loginForm'])->name('panel.login');
+    Route::post('login', [PanelController::class, 'login'])->name('panel.login.post');
+    Route::middleware(['auth', 'role:admin,moderator'])->group(function () {
+        Route::post('logout', [PanelController::class, 'logout'])->name('panel.logout');
+        Route::get('/', [PanelController::class, 'index'])->name('panel.index');
+        Route::get('tickets/{ticket}', [PanelController::class, 'show'])->name('panel.show');
+        Route::post('tickets/{ticket}/reveal', [PanelController::class, 'reveal'])->name('panel.reveal');
+        Route::post('tickets/{ticket}/accept', [PanelController::class, 'accept'])->name('panel.accept');
+        Route::post('tickets/{ticket}/reply', [PanelController::class, 'reply'])->name('panel.reply');
+        Route::post('tickets/{ticket}/note', [PanelController::class, 'note'])->name('panel.note');
+        Route::post('tickets/{ticket}/close', [PanelController::class, 'close'])->name('panel.close');
+        Route::post('tickets/{ticket}/reopen', [PanelController::class, 'reopen'])->name('panel.reopen');
+        Route::get('files/{file}', [PanelController::class, 'file'])->name('panel.file');
+    });
+});
