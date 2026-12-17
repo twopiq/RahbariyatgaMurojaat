@@ -34,6 +34,8 @@ class MurojaatPolling extends Command
         $tg->quiet('setChatMenuButton', ['menu_button' => ['type' => 'commands']]);
         $this->info('Bot ishlayapti (to\'xtatish: Ctrl+C).');
 
+        $me = $tg->quiet('getMe');
+        $this->info('Bot: '.($me ? '@'.$me['username'] : 'getMe javob bermadi (token yoki tarmoq?)'));
         $offset = 0;
         $useQueue = config('queue.default') !== 'sync';
         while (! $this->stop) {
@@ -46,6 +48,7 @@ class MurojaatPolling extends Command
             }
             foreach ($updates as $u) {
                 $offset = $u['update_id'] + 1;
+                $this->line(date('H:i:s').' update '.$u['update_id'].' '.(isset($u['callback_query']) ? 'callback '.($u['callback_query']['data'] ?? '') : 'xabar '.mb_substr((string) ($u['message']['text'] ?? '[matn emas]'), 0, 30)));
                 try {
                     $bot->handle($u);
                 } catch (\Throwable $e) {
