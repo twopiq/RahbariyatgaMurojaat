@@ -62,7 +62,13 @@
    "only_text": "Iltimos, matn kiriting.",
    "too_long": "Matn juda uzun (maks. {n} belgi).",
    "banned": "Kechirasiz, sizga murojaat yuborish cheklangan.",
-   "delivery_fail": "⚠️ Xabarni yetkazib bo'lmadi. Keyinroq urinib ko'ring."
+   "delivery_fail": "⚠️ Xabarni yetkazib bo'lmadi. Keyinroq urinib ko'ring.",
+   "m_rector": "🏛 Rektorga murojaat",
+   "rk_pick": "🏛 <b>Rektorga murojaat</b>\n\nMurojaatingiz Rektor maslahatchisiga yetkaziladi.\nMurojaat turini tanlang:",
+   "kind": {
+    "taklif": "💡 Taklif",
+    "etiroz": "⚠️ E'tiroz"
+   }
   },
   "ru": {
    "choose_lang": "🌐 Tilni tanlang / Выберите язык / Choose language",
@@ -121,7 +127,13 @@
    "only_text": "Пожалуйста, введите текст.",
    "too_long": "Слишком длинный текст (макс. {n} символов).",
    "banned": "Извините, вам ограничена отправка обращений.",
-   "delivery_fail": "⚠️ Не удалось доставить сообщение. Попробуйте позже."
+   "delivery_fail": "⚠️ Не удалось доставить сообщение. Попробуйте позже.",
+   "m_rector": "🏛 Обращение к ректору",
+   "rk_pick": "🏛 <b>Обращение к ректору</b>\n\nВаше обращение будет передано советнику ректора.\nВыберите тип обращения:",
+   "kind": {
+    "taklif": "💡 Предложение",
+    "etiroz": "⚠️ Возражение"
+   }
   },
   "en": {
    "choose_lang": "🌐 Tilni tanlang / Выберите язык / Choose language",
@@ -180,7 +192,13 @@
    "only_text": "Please enter text.",
    "too_long": "Text is too long (max {n} characters).",
    "banned": "Sorry, you are restricted from sending appeals.",
-   "delivery_fail": "⚠️ Could not deliver the message. Please try later."
+   "delivery_fail": "⚠️ Could not deliver the message. Please try later.",
+   "m_rector": "🏛 Appeal to the Rector",
+   "rk_pick": "🏛 <b>Appeal to the Rector</b>\n\nYour appeal will be passed to the Rector's advisor.\nChoose the type of appeal:",
+   "kind": {
+    "taklif": "💡 Suggestion",
+    "etiroz": "⚠️ Objection"
+   }
   }
  }
 }

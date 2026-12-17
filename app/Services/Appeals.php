@@ -42,9 +42,9 @@ class Appeals
         return $ids ? Ticket::whereIn('leader_id', $ids) : null;
     }
 
-    public function create(TgUser $u, string $leaderId, ?string $username): Ticket
+    public function create(TgUser $u, string $leaderId, ?string $username, ?string $kind = null): Ticket
     {
-        return Ticket::create(['user_id' => $u->tg_id, 'leader_id' => $leaderId, 'name' => $u->full_name,
+        return Ticket::create(['user_id' => $u->tg_id, 'leader_id' => $leaderId, 'kind' => $kind, 'name' => $u->full_name,
             'status' => $u->status, 'phone' => $u->phone, 'username' => $username]);
     }
 
@@ -99,7 +99,8 @@ class Appeals
         $first = Message::where('ticket_id', $t->id)->min('id') == $m->id;
         if ($first) {
             $uname = $t->username ? '@'.$t->username : '—';
-            $head = "📨 <b>Yangi murojaat #{$t->id}</b>\n🎯 ".self::h($ld->post_uz)."\n\n"
+            $kind = $t->kind ? ' · '.(I18n::t('uz', 'kind')[$t->kind] ?? $t->kind) : '';
+            $head = "📨 <b>Yangi murojaat #{$t->id}</b>{$kind}\n🎯 ".self::h($ld->post_uz)."\n\n"
                 .'👤 <b>'.self::h($t->name)."</b>\n🏷 ".(I18n::status('uz')[$t->status] ?? $t->status)."\n"
                 .'📞 '.self::h($t->phone)."\n🔗 {$uname} · <a href=\"tg://user?id={$t->user_id}\">profil</a>";
         } else {

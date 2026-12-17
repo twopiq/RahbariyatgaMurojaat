@@ -2,6 +2,7 @@
 
 namespace App\Bot;
 
+use App\Jobs\ForwardToSite;
 use App\Jobs\ProcessAlbum;
 use App\Models\Leader;
 use App\Models\Message;
@@ -91,7 +92,7 @@ class BotHandler
     private function menuKb(string $lang): array
     {
         $b = fn ($k) => ['text' => I18n::t($lang, $k)];
-        $rows = [[$b('m_new')], [$b('m_my'), $b('m_profile')], [$b('m_lang'), $b('m_about')]];
+        $rows = [[$b('m_rector')], [$b('m_new')], [$b('m_my'), $b('m_profile')], [$b('m_lang'), $b('m_about')]];
         return ['keyboard' => $rows, 'resize_keyboard' => true];
     }
 
@@ -178,6 +179,11 @@ class BotHandler
             if (in_array($text, I18n::variants('m_about'), true)) {
                 $this->clr($uid); $this->track($chat, $m['message_id']);
                 $this->scr($chat, I18n::t($lang, 'about'));
+                return;
+            }
+            if (in_array($text, I18n::variants('m_rector'), true)) {
+                $this->clr($uid); $this->track($chat, $m['message_id']);
+                $this->rectorPick($chat, $user, $lang);
                 return;
             }
             if (in_array($text, I18n::variants('m_new'), true)) {
@@ -346,6 +352,13 @@ class BotHandler
                     [Kb::btn(I18n::t($lang, 'write'), "W:{$ld->id}")],
                     [Kb::btn(I18n::t($lang, 'back'), 'P:0')]]));
             }
+        } elseif (str_starts_with($data, 'RK:')) {
+            $kind = substr($data, 3);
+            if (! isset(I18n::t($lang, 'kind')[$kind])) { return; }
+            if ($user->banned) { $this->scr($chat, I18n::t($lang, 'banned')); return; }
+            $this->clr($uid);
+            $this->setSt($uid, null, ['leader' => Leader::ADVISOR, 'kind' => $kind]);
+            $this->askNext($chat, $user, $lang, []);
         } elseif (str_starts_with($data, 'W:')) {
             if ($user->banned) { $this->scr($chat, I18n::t($lang, 'banned')); return; }
             $this->clr($uid);
@@ -412,6 +425,18 @@ class BotHandler
     {
         if ($u->banned) { $this->scr($chat, I18n::t($lang, 'banned')); return; }
         $this->scr($chat, $this->leadersText($lang, I18n::t($lang, 'pick')), $this->leadersKb());
+    }
+
+    /** «Rektorga murojaat»: avval tur (taklif / e'tiroz), so'ng umumiy forma (ism, status, telefon, matn) */
+    private function rectorPick(int $chat, TgUser $u, string $lang): void
+    {
+        if ($u->banned) { $this->scr($chat, I18n::t($lang, 'banned')); return; }
+        $rows = [];
+        foreach (I18n::t($lang, 'kind') as $k => $v) {
+            $rows[] = [Kb::btn($v, "RK:$k")];
+        }
+        $rows[] = [Kb::btn(I18n::t($lang, 'cancel'), 'cancel')];
+        $this->scr($chat, I18n::t($lang, 'rk_pick'), Kb::inline($rows));
     }
 
     /** Profil to'liq bo'lsa -> matn, aks holda ism */
@@ -528,7 +553,11 @@ class BotHandler
         if (! $ld) { $this->clr($uid); return; }
         $this->setSt($uid, 'form.confirm', ['src_chat' => $chat, 'src_msg' => $ids[0], 'src_ids' => $ids,
             'src_gid' => $m['media_group_id'] ?? null, 'src_text' => $m['text'] ?? null]);
-        $kw = ['to' => self::h($ld->short($lang).' — '.$ld->name($lang)), 'name' => self::h($u->full_name),
+        $to = $ld->short($lang).' — '.$ld->name($lang);
+        if (! empty($d['kind'])) {
+            $to = $ld->short($lang).' · '.(I18n::t($lang, 'kind')[$d['kind']] ?? $d['kind']);
+        }
+        $kw = ['to' => self::h($to), 'name' => self::h($u->full_name),
             'status' => I18n::status($lang)[$u->status] ?? '', 'phone' => self::h($u->phone)];
         $body = isset($m['text']) ? I18n::t($lang, 'confirm', $kw + ['text' => self::h($m['text'])]) : I18n::t($lang, 'confirm_media', $kw);
         $this->scr($chat, $body, Kb::inline([
@@ -548,8 +577,11 @@ class BotHandler
         }
         $ld = Leader::find($d['leader'] ?? '');
         if (! $ld) { return; }
-        $t = $this->ap->create($u, $ld->id, $c['from']['username'] ?? null);
+        $t = $this->ap->create($u, $ld->id, $c['from']['username'] ?? null, $d['kind'] ?? null);
         $msg = $this->ap->addMsg($t, 'user', $d['src_chat'] ?? null, $d['src_msg'] ?? null, false, $d['src_text'] ?? null, $d['src_ids'] ?? []);
+        if ($t->kind && config('murojaat.site_url')) {      // Rektor saytiga ham uzatiladi (sozlangan bo'lsa)
+            ForwardToSite::dispatch($t->id);
+        }
         if ($this->ap->deliverUserMsg($msg)) {
             $this->tg->send($chat, I18n::t($lang, 'sent', ['id' => $t->id]), $this->menuKb($lang));
         } else {
@@ -643,7 +675,8 @@ class BotHandler
     {
         $ld = Leader::find($tk->leader_id);
         $uname = $tk->username ? '@'.$tk->username : '—';
-        $head = "📨 <b>Murojaat #{$tk->id}</b> — ".($tk->closed ? '⚪️ yopilgan' : '🟢 ochiq')."\n🎯 ".self::h($ld?->name_uz).' ('.self::h($ld?->post_uz).")\n"
+        $kind = $tk->kind ? ' · '.(I18n::t('uz', 'kind')[$tk->kind] ?? $tk->kind) : '';
+        $head = "📨 <b>Murojaat #{$tk->id}</b>{$kind} — ".($tk->closed ? '⚪️ yopilgan' : '🟢 ochiq')."\n🎯 ".self::h($ld?->name_uz).' ('.self::h($ld?->post_uz).")\n"
             .'👤 '.self::h($tk->name).' · '.(I18n::status('uz')[$tk->status] ?? '')."\n📞 ".self::h($tk->phone)." · {$uname} · <code>{$tk->user_id}</code>\n";
         $body = '';
         $media = [];
@@ -700,7 +733,7 @@ class BotHandler
     {
         $uname = config('murojaat.bot_username') ?: ($this->tg->quiet('getMe')['username'] ?? 'bot');
         $lines = ["<b>Rahbarlar va ulanish havolalari</b>\n(rahbar havolani o'z Telegramida ochib «Start» bosadi)\n"];
-        foreach (Leader::ordered() as $l) {
+        foreach (Leader::ordered(true) as $l) {
             $st = $l->tg_id ? "✅ <code>{$l->tg_id}</code>" : '❌ ulanmagan';
             $p = preg_split('/\s+/', $l->name_uz);
             $ini = count($p) > 1 ? $p[0].' '.implode('.', array_map(fn ($x) => mb_substr($x, 0, 1), array_slice($p, 1, 2))).'.' : $l->name_uz;

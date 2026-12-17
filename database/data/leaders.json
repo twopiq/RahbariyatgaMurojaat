@@ -271,5 +271,26 @@
    "ru": "Инспектор по профилактике",
    "en": "Prevention Inspector"
   }
+ },
+ {
+  "id": "rektor_maslahatchi",
+  "card": "advisor.jpg",
+  "group": "advisor",
+  "sort": 900,
+  "name": {
+   "uz": "Rektor maslahatchisi",
+   "ru": "Советник ректора",
+   "en": "Rector's advisor"
+  },
+  "post": {
+   "uz": "Rektor maslahatchisi",
+   "ru": "Советник ректора",
+   "en": "Rector's advisor"
+  },
+  "short": {
+   "uz": "Rektor maslahatchisi",
+   "ru": "Советник ректора",
+   "en": "Rector's advisor"
+  }
  }
 ]

@@ -16,10 +16,13 @@ class Leader extends Model
     public function post(string $l): string { return $this->{"post_$l"} ?: $this->post_uz; }
     public function short(string $l): string { return $this->{"short_$l"} ?: $this->post($l); }
 
-    /** Tartib bilan barcha rahbarlar */
-    public static function ordered(): Collection
+    /** «Rektorga murojaat» bo'limi qabul qiluvchisi (umumiy rahbarlar ro'yxatida ko'rinmaydi) */
+    public const ADVISOR = 'rektor_maslahatchi';
+
+    /** Tartib bilan rahbarlar. $all=true bo'lsa maslahatchi ham kiradi (admin ro'yxati uchun). */
+    public static function ordered(bool $all = false): Collection
     {
-        return static::orderBy('sort')->get();
+        return static::when(! $all, fn ($q) => $q->where('group', '!=', 'advisor'))->orderBy('sort')->get();
     }
 
     /** Rasm fayli: adminlar yuklagan (storage/app/photos) bo'lsa o'sha, aks holda resources/cards */

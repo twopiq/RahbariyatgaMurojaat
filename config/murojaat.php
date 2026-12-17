@@ -19,6 +19,10 @@ return [
     // Webhook rejimi uchun maxfiy so'z (bo'sh bo'lsa BOT_TOKEN dan hosil qilinadi). Polling rejimida kerak emas.
     'webhook_secret' => env('WEBHOOK_SECRET', ''),
 
+    // «Rektorga murojaat» ni rektor saytiga ham uzatish (ixtiyoriy; bo'sh bo'lsa faqat Telegram)
+    'site_url' => env('RECTOR_SITE_URL', ''),
+    'site_token' => env('RECTOR_SITE_TOKEN', ''),
+
     'max_text' => 3500,
     'max_per_hour' => 5,
     'tz_offset' => 5,          // O'zbekiston vaqti UTC+5 (arxiv sanalari uchun)

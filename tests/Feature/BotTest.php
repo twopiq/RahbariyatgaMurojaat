@@ -75,6 +75,39 @@ class BotTest extends TgTestCase
         $this->assertStringContainsString('yopildi', $this->texts());
     }
 
+    public function test_rector_appeal_goes_to_advisor_with_kind_and_site(): void
+    {
+        Leader::where('id', Leader::ADVISOR)->update(['tg_id' => self::LEADER]);
+        config(['murojaat.site_url' => 'https://rektor.example.test/api/appeals', 'murojaat.site_token' => 'tok']);
+        $this->setupUser();
+
+        $this->hook($this->msg(self::USER, '🏛 Rektorga murojaat'));
+        $this->assertStringContainsString("E'tiroz", json_encode($this->sent('sendMessage'), JSON_UNESCAPED_UNICODE));
+        $this->hook($this->cb(self::USER, 'RK:etiroz'));
+        $this->hook($this->msg(self::USER, 'Yotoqxona haqida e\'tirozim bor'));
+        $this->hook($this->cb(self::USER, 'go'));
+
+        $t = Ticket::first();
+        $this->assertSame(Leader::ADVISOR, $t->leader_id);
+        $this->assertSame('etiroz', $t->kind);
+        $this->assertTrue(Message::first()->delivered);
+        $this->assertStringContainsString("Yangi murojaat #{$t->id}</b> · ⚠️ E'tiroz", $this->texts());
+        $toAdvisor = array_filter($this->sent('sendMessage'), fn ($x) => (int) $x['chat_id'] === self::LEADER && str_contains($x['text'], 'Yangi murojaat'));
+        $this->assertCount(1, $toAdvisor);
+
+        $site = Http::recorded(fn ($r) => str_starts_with($r->url(), 'https://rektor.example.test'))->values();
+        $this->assertCount(1, $site);
+        $this->assertSame('etiroz', $site[0][0]->data()['kind']);
+        $this->assertSame('Yotoqxona haqida e\'tirozim bor', $site[0][0]->data()['text']);
+
+        // maslahatchi umumiy rahbarlar ro'yxatida ko'rinmaydi, lekin admin ro'yxatida bor
+        $this->hook($this->msg(self::USER, '✍️ Murojaat yuborish'));
+        $all = $this->sent('sendMessage');
+        $this->assertStringNotContainsString('<b>Rektor maslahatchisi</b>', end($all)['text']);
+        $this->hook($this->msg(self::ADMIN, '/leaders'));
+        $this->assertStringContainsString('rektor_maslahatchi', $this->texts());
+    }
+
     public function test_pending_when_leader_not_connected_then_flushed_on_bind(): void
     {
         $this->setupUser();
