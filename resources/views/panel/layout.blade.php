@@ -28,6 +28,10 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10m7 10V4m7 16v-7"/></svg>
       <span>So‘rovnomalar</span>
     </a>
+    <a class="nav {{ request()->routeIs('panel.users*') ? 'on' : '' }}" href="{{ route('panel.users') }}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5M16 5.2a3 3 0 010 5.6M18 14.3c1.8.6 2.8 2.1 3 4.7"/></svg>
+      <span>Foydalanuvchilar</span>
+    </a>
     @endif
     <a class="nav {{ request()->routeIs('panel.security*') ? 'on' : '' }}" href="{{ route('panel.security') }}">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>

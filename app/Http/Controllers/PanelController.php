@@ -50,6 +50,7 @@ class PanelController extends Controller
             return app(TwoFactor::class)->begin($r, $user);
         }
         $r->session()->regenerate();
+        $r->user()->forceFill(['last_login_at' => now()])->saveQuietly();
         AuditLog::log('login', $r->user());
         return redirect()->intended(route('panel.index'));
     }

@@ -29,6 +29,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'active' => 'boolean',
             'two_factor' => 'boolean',
+            'last_login_at' => 'datetime',
         ];
     }
 

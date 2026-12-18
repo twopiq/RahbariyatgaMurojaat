@@ -3,6 +3,7 @@
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\TwoFactor;
 use App\Http\Controllers\PanelSurveyController;
+use App\Http\Controllers\PanelUserController;
 use App\Http\Controllers\RektorSite;
 use App\Http\Controllers\WebhookController;
 use Illuminate\Support\Facades\Route;
@@ -42,6 +43,19 @@ Route::prefix('panel')->group(function () {
         Route::post('tickets/{ticket}/close', [PanelController::class, 'close'])->name('panel.close');
         Route::post('tickets/{ticket}/reopen', [PanelController::class, 'reopen'])->name('panel.reopen');
         Route::get('files/{file}', [PanelController::class, 'file'])->name('panel.file');
+
+        // Foydalanuvchilar: faqat admin
+        Route::middleware('role:admin')->prefix('users')->group(function () {
+            Route::get('/', [PanelUserController::class, 'index'])->name('panel.users');
+            Route::get('create', [PanelUserController::class, 'create'])->name('panel.users.create');
+            Route::post('/', [PanelUserController::class, 'store'])->name('panel.users.store');
+            Route::get('{user}', [PanelUserController::class, 'edit'])->name('panel.users.edit');
+            Route::post('{user}', [PanelUserController::class, 'update'])->name('panel.users.update');
+            Route::post('{user}/toggle', [PanelUserController::class, 'toggle'])->name('panel.users.toggle');
+            Route::post('{user}/password', [PanelUserController::class, 'resetPassword'])->name('panel.users.password');
+            Route::post('{user}/2fa-off', [PanelUserController::class, 'twoFactorOff'])->name('panel.users.2fa');
+            Route::post('{user}/delete', [PanelUserController::class, 'destroy'])->name('panel.users.delete');
+        });
 
         // So'rovnoma konstruktori va natijalar: faqat admin
         Route::middleware('role:admin')->prefix('surveys')->group(function () {

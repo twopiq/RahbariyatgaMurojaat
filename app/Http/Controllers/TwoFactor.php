@@ -65,6 +65,7 @@ class TwoFactor extends Controller
         $this->clear($r);
         Auth::login($user);
         $r->session()->regenerate();
+        $user->forceFill(['last_login_at' => now()])->saveQuietly();
         AuditLog::log('login', $user, null, ['2fa' => true]);
         return redirect()->intended(route('panel.index'));
     }
