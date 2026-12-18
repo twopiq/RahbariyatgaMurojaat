@@ -21,6 +21,7 @@ Route::match(['get', 'post'], '/status', [RektorSite::class, 'status'])->name('s
 Route::get('/status/file/{file}', [RektorSite::class, 'file'])->middleware('signed')->name('site.file');
 Route::get('/status/{code}', [RektorSite::class, 'statusShow'])->name('site.status.show');
 Route::post('/status/{code}/comment', [RektorSite::class, 'comment'])->name('site.comment');
+Route::post('/status/{code}/relink', [RektorSite::class, 'relink'])->name('site.relink');
 
 // Veb-panel (admin / moderator). Hudud cheklovidan tashqarida, faqat login bilan.
 Route::prefix('panel')->group(function () {

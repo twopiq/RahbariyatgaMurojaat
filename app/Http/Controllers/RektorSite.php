@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\DeliverWebTicket;
 use App\Models\Applicant;
+use App\Models\AuditLog;
 use App\Models\Leader;
 use App\Models\Message;
 use App\Models\Survey;
@@ -11,6 +12,7 @@ use App\Models\SurveyResponse;
 use App\Models\Ticket;
 use App\Models\TicketFile;
 use App\Services\Appeals;
+use App\Services\Telegram;
 use App\Support\Site;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -283,6 +285,28 @@ class RektorSite extends Controller
         $ap->addMsg($t, 'user', null, null, false, $text);
         DeliverWebTicket::dispatch($t->id);
         return back()->with('sent', Site::t($lang, 'comment_sent'));
+    }
+
+    /** Telegram hisobi almashgan murojaatchi: eski ulanishni uzib, yangisini ulash imkonini beradi (kod + telefon bilan kirgan bo'lsagina) */
+    public function relink(Request $r, string $code, Telegram $tg): RedirectResponse
+    {
+        $lang = $this->lang($r) ?? 'uz';
+        $t = $this->granted($r, $code);
+        if (! $t) {
+            return redirect()->route('site.status');
+        }
+        $key = 'rector-relink:'.$t->id;
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            return back()->withErrors(['relink' => Site::t($lang, 'err_limit')]);
+        }
+        RateLimiter::hit($key, 3600);
+        if ($t->user_id) {
+            $old = (int) $t->user_id;
+            $t->update(['user_id' => null]);
+            AuditLog::log('ticket.relink', null, $t->id, ['old_tg' => $old]);
+            try { $tg->send($old, "ℹ️ #{$t->id}: murojaat boshqa Telegram hisobiga o‘tkazish uchun uzildi."); } catch (\Throwable) {}
+        }
+        return back()->with('sent', Site::t($lang, 'relink_done'));
     }
 
     /** Moderator javobiga biriktirilgan fayl (imzolangan, vaqtinchalik havola) */

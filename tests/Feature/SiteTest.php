@@ -109,6 +109,34 @@ class SiteTest extends TgTestCase
             ->assertSee('3 kunda hal qilinadi')->assertSee('start=web_'.$t->track_code, false);
     }
 
+    public function test_applicant_can_relink_telegram_after_changing_account(): void
+    {
+        $this->post('/', $this->payload());
+        $t = Ticket::first();
+        $this->hook($this->msg(self::USER, '/start web_'.$t->track_code));
+        $this->assertSame(self::USER, $t->fresh()->user_id);
+
+        // yangi hisob ulana olmaydi, lekin botda yo'l-yo'riq ko'rsatiladi
+        $this->hook($this->msg(333, '/start web_'.$t->track_code));
+        $this->assertStringContainsString('Boshqa Telegram hisobiga ulash', $this->texts());
+        $this->assertSame(self::USER, $t->fresh()->user_id);
+
+        // kod + telefon bilan kirmagan odam uza olmaydi
+        $this->post("/status/{$t->track_code}/relink")->assertRedirect(route('site.status'));
+        $this->assertSame(self::USER, $t->fresh()->user_id);
+
+        $this->post('/status', ['code' => $t->track_code, 'phone' => '90 123 45 67']);
+        $this->get("/status/{$t->track_code}")->assertSee('/relink', false)->assertDontSee('start=web_', false);
+        $this->post("/status/{$t->track_code}/relink")->assertRedirect();
+        $this->assertNull($t->fresh()->user_id);
+        $this->get("/status/{$t->track_code}")->assertSee('start=web_'.$t->track_code, false);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'ticket.relink', 'ticket_id' => $t->id]);
+
+        // endi yangi hisob ulanadi, eski hisob esa murojaatga yoza olmaydi
+        $this->hook($this->msg(333, '/start web_'.$t->track_code));
+        $this->assertSame(333, $t->fresh()->user_id);
+    }
+
     private function surveyPayload(Survey $sv, array $over = []): array
     {
         $a = [];

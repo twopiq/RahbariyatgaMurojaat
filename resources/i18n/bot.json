@@ -71,7 +71,7 @@
    },
    "web_linked": "✅ Saytdan yuborgan murojaatingiz <b>#{id}</b> Telegramga ulandi. Rektor maslahatchisining javobi shu yerga keladi.",
    "web_notfound": "❌ Murojaat topilmadi yoki havola eskirgan.",
-   "web_taken": "⚠️ Bu murojaat boshqa Telegram hisobiga ulangan."
+   "web_taken": "⚠️ Bu murojaat boshqa Telegram hisobiga ulangan.\n\nHisobni almashtirgan bo‘lsangiz: saytda «Murojaat holati» sahifasini oching (kod + telefon) va «Boshqa Telegram hisobiga ulash» tugmasini bosing."
   },
   "ru": {
    "choose_lang": "🌐 Tilni tanlang / Выберите язык / Choose language",
@@ -139,7 +139,7 @@
    },
    "web_linked": "✅ Ваше обращение <b>#{id}</b> с сайта подключено к Telegram. Ответ советника ректора придёт сюда.",
    "web_notfound": "❌ Обращение не найдено или ссылка устарела.",
-   "web_taken": "⚠️ Это обращение уже подключено к другому аккаунту Telegram."
+   "web_taken": "⚠️ Это обращение уже подключено к другому аккаунту Telegram.\n\nЕсли вы сменили аккаунт: откройте на сайте страницу «Статус обращения» (код + телефон) и нажмите «Подключить другой аккаунт Telegram»."
   },
   "en": {
    "choose_lang": "🌐 Tilni tanlang / Выберите язык / Choose language",
@@ -207,7 +207,7 @@
    },
    "web_linked": "✅ Your appeal <b>#{id}</b> from the website is now linked to Telegram. The Rector's advisor's reply will arrive here.",
    "web_notfound": "❌ Appeal not found or the link has expired.",
-   "web_taken": "⚠️ This appeal is already linked to another Telegram account."
+   "web_taken": "⚠️ This appeal is already linked to another Telegram account.\n\nIf you changed accounts: open the appeal status page on the website (code + phone) and press “Link a different Telegram account”."
   }
  }
 }

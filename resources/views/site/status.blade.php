@@ -48,6 +48,11 @@
       <a class="btn tg" href="{{ $tgLink }}" rel="noopener">{{ $t('tg_btn') }}</a>
     @elseif ($ticket->user_id)
       <div class="hint" style="margin-top:14px">✓ {{ $t('tg_linked') }}</div>
+      <form method="post" action="{{ route('site.relink', $ticket->track_code) }}" onsubmit="return confirm(@js($t('relink_confirm')))">
+        @csrf
+        @if ($errors->has('relink'))<div class="err">{{ $errors->first('relink') }}</div>@endif
+        <button class="btn" type="submit" style="margin-top:8px;background:#fff;color:inherit;border:1px solid #cfd4dc">{{ $t('relink_btn') }}</button>
+      </form>
     @endif
   @endif
 </div>
