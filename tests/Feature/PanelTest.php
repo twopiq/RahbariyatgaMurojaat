@@ -114,12 +114,13 @@ class PanelTest extends TgTestCase
         $this->assertStringContainsString('tekshiruv', $log->meta);
     }
 
-    public function test_moderator_cannot_see_other_advisors_tickets_and_files_are_protected(): void
+    public function test_moderator_sees_all_tickets_regardless_of_telegram_binding_and_files_are_protected(): void
     {
         $t = $this->webTicket();
-        $t->update(['leader_id' => 'rektor']);                                       // boshqa qabul qiluvchi
-        $this->actingAs($this->mod)->get("/panel/tickets/{$t->id}")->assertNotFound();
-        $this->get('/panel')->assertDontSee('<b>#'.$t->id.'</b>', false);
+        Leader::where('id', Leader::ADVISOR)->update(['tg_id' => null]);            // maslahatchi Telegrami ulanmagan / almashgan
+        $t->update(['leader_id' => 'rektor']);
+        $this->actingAs($this->mod)->get("/panel/tickets/{$t->id}")->assertOk();
+        $this->get('/panel')->assertSee('<b>#'.$t->id.'</b>', false);
 
         $t->update(['leader_id' => Leader::ADVISOR]);
         $f = $t->files()->create(['path' => "appeals/{$t->id}/x.pdf", 'name' => 'x.pdf', 'size' => 10]);

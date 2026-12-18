@@ -303,7 +303,7 @@ class RektorSite extends Controller
         if ($t->user_id) {
             $old = (int) $t->user_id;
             $t->update(['user_id' => null]);
-            AuditLog::log('ticket.relink', null, $t->id, ['old_tg' => $old]);
+            AuditLog::log('ticket.relink', null, $t->id);
             try { $tg->send($old, "ℹ️ #{$t->id}: murojaat boshqa Telegram hisobiga o‘tkazish uchun uzildi."); } catch (\Throwable) {}
         }
         return back()->with('sent', Site::t($lang, 'relink_done'));

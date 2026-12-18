@@ -20,8 +20,9 @@ class Access
         if ($u->isAdmin()) {
             return Ticket::query();
         }
-        $ids = $u->leaderIds();
-        return $ids ? Ticket::whereIn('leader_id', $ids) : Ticket::whereRaw('1 = 0');
+        // Maslahatchi sifatida har qanday faol moderator barcha murojaatlarni (bot va sayt, eski va yangi) ko'radi:
+        // Telegram profili almashsa yoki boshqa moderator akkaunti bilan kirilsa ham ko'rinish yo'qolmaydi.
+        return $u->role === 'moderator' ? Ticket::query() : Ticket::whereRaw('1 = 0');
     }
 
     public static function inScope(User $u, Ticket $t): bool
@@ -29,10 +30,10 @@ class Access
         return self::scope($u)->whereKey($t->id)->exists();
     }
 
-    /** Murojaat shu moderatorga yo'llangan (u maslahatchi sifatida ulangan) */
+    /** Moderator (maslahatchi) murojaat matni va murojaatchi shaxsini ko'ra oladi */
     public static function isRecipient(User $u, Ticket $t): bool
     {
-        return in_array($t->leader_id, $u->leaderIds(), true);
+        return $u->role === 'moderator';
     }
 
     public static function revealed(Ticket $t): bool

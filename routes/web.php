@@ -3,6 +3,7 @@
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\TwoFactor;
 use App\Http\Controllers\PanelSurveyController;
+use App\Http\Controllers\PanelAdvisorController;
 use App\Http\Controllers\PanelUserController;
 use App\Http\Controllers\RektorSite;
 use App\Http\Controllers\WebhookController;
@@ -56,6 +57,12 @@ Route::prefix('panel')->group(function () {
             Route::post('{user}/password', [PanelUserController::class, 'resetPassword'])->name('panel.users.password');
             Route::post('{user}/2fa-off', [PanelUserController::class, 'twoFactorOff'])->name('panel.users.2fa');
             Route::post('{user}/delete', [PanelUserController::class, 'destroy'])->name('panel.users.delete');
+        });
+
+        // Maslahatchining Telegram ulanishi: faqat admin
+        Route::middleware('role:admin')->prefix('advisor')->group(function () {
+            Route::get('/', [PanelAdvisorController::class, 'index'])->name('panel.advisor');
+            Route::post('reset', [PanelAdvisorController::class, 'reset'])->name('panel.advisor.reset');
         });
 
         // So'rovnoma konstruktori va natijalar: faqat admin

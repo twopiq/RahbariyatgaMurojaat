@@ -91,4 +91,42 @@ class PanelUsersTest extends TgTestCase
         $this->post('/panel/login', ['email' => 'mod@t.uz', 'password' => 'secret-pass-1'])->assertRedirect();
         $this->assertNotNull($this->mod->fresh()->last_login_at);
     }
+
+    public function test_any_moderator_sees_bot_and_web_tickets(): void
+    {
+        $bot = Ticket::create(['user_id' => 4242, 'leader_id' => 'rektor_maslahatchi', 'name' => 'B', 'status' => 'new', 'phone' => '1', 'source' => 'bot']);
+        $web = Ticket::create(['user_id' => 1, 'leader_id' => 'rektor', 'name' => 'W', 'status' => 'new', 'phone' => '2', 'source' => 'web', 'track_code' => 'ABC234']);
+        $this->actingAs($this->mod)->get('/panel')->assertSee('<b>#'.$bot->id.'</b>', false)->assertSee('<b>#'.$web->id.'</b>', false);
+        $this->get("/panel/tickets/{$bot->id}")->assertOk();
+    }
+
+    public function test_admin_can_reset_advisor_link_and_old_profile_data_is_deleted(): void
+    {
+        $l = \App\Models\Leader::find(\App\Models\Leader::ADVISOR);
+        $l->update(['tg_id' => 4242]);
+        $oldCode = $l->code;
+        \App\Models\TgUser::of(4242)->update(['full_name' => 'Eski Profil', 'phone' => '+998901112233']);
+        \Illuminate\Support\Facades\DB::table('bot_states')->insert(['tg_id' => 4242, 'state' => 'x']);
+        \Illuminate\Support\Facades\DB::table('msg_map')->insert(['chat_id' => 4242, 'message_id' => 5, 'ticket_id' => 1]);
+
+        $this->actingAs($this->mod)->get('/panel/advisor')->assertForbidden();
+        $this->post('/panel/advisor/reset')->assertForbidden();
+        $this->actingAs($this->admin)->get('/panel/advisor')->assertOk()->assertSee('Ulangan')->assertSee('start=lead_'.$oldCode, false);
+        $this->post('/panel/advisor/reset')->assertRedirect(route('panel.advisor'));
+
+        $l = $l->fresh();
+        $this->assertNull($l->tg_id);
+        $this->assertNotSame($oldCode, $l->code);
+        $this->assertDatabaseMissing('tg_users', ['tg_id' => 4242]);
+        $this->assertDatabaseMissing('bot_states', ['tg_id' => 4242]);
+        $this->assertDatabaseMissing('msg_map', ['chat_id' => 4242]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'advisor.reset']);
+        $this->assertStringNotContainsString('4242', (string) AuditLog::where('action', 'advisor.reset')->value('meta'));
+
+        // eski havola endi ishlamaydi, yangisi ulaydi
+        $this->hook($this->msg(777, '/start lead_'.$oldCode));
+        $this->assertNull($l->fresh()->tg_id);
+        $this->hook($this->msg(777, '/start lead_'.$l->code));
+        $this->assertSame(777, $l->fresh()->tg_id);
+    }
 }
