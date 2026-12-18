@@ -88,6 +88,10 @@
   </form>
   <div class="links"><a href="{{ route('site.status') }}">{{ $t('status_link') }}</a></div>
 </div>
+<div class="promise">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></svg>
+  <div><b>{{ $t('promise_t') }}</b><span>{{ $t('promise_b') }}</span></div>
+</div>
 <script>
 (function(){
   var tabs=document.querySelectorAll('.tabs button'),f=document.getElementById('f'),sv=document.getElementById('surveys'),

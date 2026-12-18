@@ -32,6 +32,10 @@ textarea,input[type=text],input[type=tel]{width:100%;border:1px solid var(--line
 textarea{min-height:150px;resize:vertical}
 textarea:focus,input:focus{outline:2px solid #9cc4ea;border-color:var(--brand)}
 .hint{color:var(--muted);font-size:13px;margin-top:4px}
+.promise{display:flex;gap:12px;align-items:flex-start;margin-top:16px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:14px 16px}
+.promise svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.promise b{display:block;color:var(--brand);font-size:15px}
+.promise span{display:block;color:var(--muted);font-size:13.5px;margin-top:2px}
 .files{border:1px dashed #b6c2d6;border-radius:10px;padding:12px;background:#fafcff}
 .btn{display:inline-block;width:100%;border:0;border-radius:10px;background:var(--brand);color:#fff;padding:13px 18px;font:inherit;font-weight:600;cursor:pointer;text-align:center;text-decoration:none;margin-top:20px}
 .btn:hover{background:var(--brand2)}

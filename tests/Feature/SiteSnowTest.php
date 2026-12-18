@@ -16,4 +16,11 @@ class SiteSnowTest extends TestCase
         $this->assertStringContainsString('Эффект снега: включён', $html);
         $this->assertStringContainsString('Эффект снега: выключен', $html);
     }
+
+    public function test_promise_note_is_shown_in_every_language(): void
+    {
+        foreach (['uz' => 'Avval o‘zimizga yozing', 'ru' => 'Сначала напишите нам', 'en' => 'Write to us first'] as $l => $t) {
+            $this->get('/?lang='.$l)->assertOk()->assertSee($t, false);
+        }
+    }
 }
